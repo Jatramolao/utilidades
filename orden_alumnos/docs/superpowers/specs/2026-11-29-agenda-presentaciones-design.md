@@ -1,0 +1,190 @@
+# Agenda de presentaciones — diseño
+
+Fecha: 2026-11-29 · Estado: aprobado en conversación, pendiente de revisión escrita
+
+## Propósito
+
+Que los grupos de un curso reserven, desde el teléfono, un bloque de 15 minutos
+para su presentación, dentro de un horario que define el docente. El objetivo es
+uno solo: **ordenar los horarios de presentación sin que dos grupos queden en el
+mismo bloque**, aunque se inscriban al mismo tiempo.
+
+## Decisiones tomadas
+
+| Tema | Decisión |
+|---|---|
+| Quién reserva | **Un grupo por bloque.** Un integrante reserva a nombre del grupo. |
+| Cambios | **Solo el docente libera** un bloque. Los alumnos no editan ni borran. |
+| Creación | El docente crea cada agenda y comparte su link/QR. |
+| Persistencia | Las agendas **no expiran**. Viven hasta que el docente las borra. |
+| Varias agendas | El docente mantiene **varias agendas a la vez**, cada una con su link independiente. |
+| Cuentas | Ninguna para alumnos. El docente entra con **una contraseña** (variable de entorno). |
+
+## Fuera de alcance (YAGNI)
+
+- Varias jornadas dentro de una misma agenda: se crea una agenda por jornada.
+- Duración de bloque distinta de 15 minutos, pausas entre bloques.
+- Impedir que un mismo grupo tome dos bloques: el docente lo ve y libera uno.
+- Que el alumno cambie o cancele su propia reserva.
+- Notificaciones, correos, exportar a planilla (sí hay "copiar lista" como texto).
+- Tiempo real por WebSocket: se usa sondeo.
+
+## Enfoque
+
+Mismo stack y criterio que `nube-palabras/`: HTML + JS sin dependencias,
+funciones de Vercel, Redis de Upstash hablado por HTTP con `fetch`. Se reutilizan
+las lecciones ya documentadas allí:
+
+- **Una sola función de API** (`api/index.js`) con reescritura en `vercel.json`
+  que pasa el camino en el parámetro `ruta`. El catch-all por nombre de archivo
+  de Vercel falla con más de un segmento.
+- **Store intercambiable**: `store-memoria.js` para pruebas y servidor local,
+  `store-redis.js` en producción, misma interfaz.
+- Aceptar tanto `UPSTASH_REDIS_REST_*` como las variables `KV_REST_API_*` que
+  crea la integración de Vercel.
+- `Cache-Control: no-store` en `/api/*`.
+
+Es un **proyecto de Vercel propio** (Root Directory `orden_alumnos`), con su
+propia base Redis o compartiendo la de `nube-palabras` con prefijo de claves
+`agenda:` para no chocar.
+
+## Pantallas
+
+### 1. Panel docente — `/docente`
+
+- Pide la contraseña una vez. Se guarda en `localStorage` y se envía en el
+  encabezado `Authorization: Bearer <clave>` en cada llamada de docente.
+- Lista las agendas **activas** (y, plegadas, las archivadas), ordenadas por
+  fecha: título, fecha, horario, `tomados / total`, link del alumno.
+- Botón **Nueva agenda**: título, fecha, hora de inicio, hora de fin.
+  - Validación: fin > inicio; el rango se corta en bloques de 15 min; si el
+    rango no es múltiplo de 15, el último bloque incompleto se descarta y se
+    avisa ("12:10 → el último bloque termina a las 12:00").
+  - Máximo 40 bloques (10 horas) por agenda.
+- Al entrar a una agenda (`/docente#<id>`):
+  - Lista de bloques en vivo (sondeo cada 3 s), con grupo e integrantes.
+  - **Liberar** en cada bloque tomado, con confirmación.
+  - **Copiar lista**: texto plano listo para pegar (hora · grupo · integrantes).
+  - **QR grande** y link del alumno, para proyectar.
+  - **Archivar** (deja de aceptar reservas; se sigue viendo) / **Reactivar**.
+  - **Borrar** con confirmación escrita (escribir el título). Es la única forma
+    de que desaparezcan los datos.
+
+### 2. Reserva del alumno — `/a/<id>`
+
+- Encabezado: título y fecha de la agenda.
+- Lista de bloques `10:00–10:15`: libres (botón) y tomados (con el nombre del
+  grupo, para que el curso vea el orden).
+- Al tocar uno libre: formulario con **nombre del grupo** (obligatorio, ≤ 60
+  caracteres) e **integrantes** (obligatorio, ≤ 200 caracteres, texto libre).
+- Resultados posibles:
+  - Éxito → "Quedaron en el bloque 10:15–10:30". El navegador recuerda la
+    reserva (`localStorage`) y la marca como "tu grupo" en la lista.
+  - Bloque tomado un instante antes → aviso "Otro grupo tomó ese bloque recién,
+    elige otro", la lista se refresca y el formulario conserva lo escrito.
+  - Agenda archivada → "Las inscripciones están cerradas", lista solo lectura.
+- La lista se refresca cada 3 s mientras la pestaña está visible
+  (`visibilitychange`), para no gastar peticiones con el teléfono bloqueado.
+
+### 3. Inicio — `/`
+
+Página mínima que explica qué es y enlaza a `/docente`. Los alumnos nunca pasan
+por aquí: llegan por su link.
+
+## Datos (Redis)
+
+Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
+
+| Clave | Tipo | Contenido |
+|---|---|---|
+| `agenda:indice` | SET | ids de todas las agendas |
+| `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, bloques: ["10:00", …], estado: "activa"\|"archivada", creada}` |
+| `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada}` |
+
+- `id`: 6 caracteres aleatorios de un alfabeto sin ambiguos (sin `0 O 1 l I`).
+  Se reintenta si choca.
+- Fechas y horas se guardan como texto local (`"2026-12-03"`, `"10:15"`), sin
+  conversión de zona horaria: es la hora de la sala de clases.
+- **Atomicidad**: reservar es `HSETNX agenda:<id>:reservas <bloque> <json>`.
+  Redis garantiza que de N intentos simultáneos sobre el mismo campo, exactamente
+  uno devuelve 1. Esa es toda la protección contra la carrera; no hay lectura
+  previa que pueda quedar vieja.
+- Liberar es `HDEL`. Borrar agenda es `DEL` de sus dos claves + `SREM` del índice.
+
+## API
+
+Todo bajo `/api`, JSON. Las rutas de docente exigen `Authorization: Bearer
+<DOCENTE_CLAVE>`; comparación en tiempo constante; sin clave o clave errónea → 401.
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /api/agendas` | docente | Lista agendas con `tomados/total`. |
+| `POST /api/agendas` | docente | Crea agenda `{titulo, fecha, inicio, fin}` → `{id, …}`. |
+| `GET /api/agendas/<id>` | público | Meta + bloques con su reserva. **Para el público, sin `integrantes`**: solo `grupo`. Con clave de docente, completo. |
+| `POST /api/agendas/<id>/reservas` | público | `{bloque, grupo, integrantes}` → 201, o 409 `tomado`, 409 `cerrada`, 404, 400. |
+| `DELETE /api/agendas/<id>/reservas/<bloque>` | docente | Libera un bloque (`<bloque>` va como `1015`, sin los dos puntos). |
+| `PATCH /api/agendas/<id>` | docente | `{estado: "activa"\|"archivada"}`. |
+| `DELETE /api/agendas/<id>` | docente | Borra la agenda y sus reservas. |
+
+Validaciones del servidor (no se confía en el cliente): el bloque existe en la
+agenda, la agenda está activa, textos recortados, no vacíos y dentro del largo
+máximo.
+
+## Módulos
+
+```
+orden_alumnos/
+  index.html, docente.html, a.html     páginas
+  css/estilos.css
+  js/docente.js, js/alumno.js, js/api.js   cliente (api.js: fetch + sondeo)
+  api/index.js                         función única de Vercel
+  api/_lib/camino.js                   resolución de ruta (igual que nube-palabras)
+  api/_lib/rutas.js                    handlers, reciben (peticion, store)
+  api/_lib/bloques.js                  puro: cortar rango en bloques de 15 min
+  api/_lib/validar.js                  puro: validación de entradas
+  api/_lib/auth.js                     comparación de clave en tiempo constante
+  api/_lib/store-memoria.js            store en memoria (pruebas, local)
+  api/_lib/store-redis.js              store Upstash por fetch
+  dev.js                               servidor local sin dependencias
+  test/                                node --test
+  vercel.json, package.json, README.md
+```
+
+Interfaz del store (la misma en memoria y Redis):
+`crearAgenda(meta)`, `listarAgendas()`, `leerAgenda(id)`, `leerReservas(id)`,
+`reservar(id, bloque, datos) → boolean`, `liberar(id, bloque)`,
+`cambiarEstado(id, estado)`, `borrarAgenda(id)`.
+
+## Errores
+
+- Red caída en el alumno: aviso discreto "Sin conexión, reintentando" y el
+  sondeo sigue; el formulario no se pierde.
+- Redis sin configurar en producción: la API responde 500 con mensaje claro
+  ("Falta configurar Redis") en vez de caer en el store de memoria en silencio.
+- Link de agenda inexistente o borrada: "Esta agenda no existe", sin detalles.
+
+## Pruebas (`node --test`)
+
+1. **Carrera**: 20 `reservar` simultáneos al mismo bloque → exactamente 1 éxito
+   y 19 `tomado`. Contra el store de memoria y, si hay credenciales en el
+   entorno, contra Redis real.
+2. **Bloques**: 10:00–12:00 → 8 bloques; 10:00–12:10 → 8 y aviso; fin ≤ inicio
+   → error; > 40 bloques → error.
+3. **Aislamiento**: reservar en la agenda A no aparece en la B.
+4. **Auth**: sin clave o con clave errónea, las rutas de docente dan 401;
+   el `GET` público no expone `integrantes`.
+5. **Estados**: reservar en agenda archivada → 409 `cerrada`; bloque
+   inexistente → 400.
+6. **Persistencia**: ninguna escritura del store-redis fija TTL (se revisa la
+   forma de los comandos enviados).
+
+Verificación manual antes de dar por terminado: crear una agenda en producción,
+reservar desde dos teléfonos el mismo bloque a la vez, liberar desde el panel,
+archivar.
+
+## Despliegue
+
+- Nuevo proyecto en Vercel desde `main`, Root Directory `orden_alumnos`.
+- Variables: `DOCENTE_CLAVE`, y las de Redis (`KV_REST_API_URL` /
+  `KV_REST_API_TOKEN` o `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
+- Agregar la fila al README de la colección.
