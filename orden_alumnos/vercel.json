@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/api", "destination": "/api/index" },
+    { "source": "/api/:ruta*", "destination": "/api/index?ruta=:ruta*" },
+    { "source": "/docente", "destination": "/docente.html" },
+    { "source": "/a/:id", "destination": "/a.html" }
+  ],
+  "headers": [
+    { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ]
+}

@@ -1,0 +1,94 @@
+/**
+ * Servidor local: estáticos + /api, sin dependencias.
+ * Usa Redis si hay credenciales en el entorno y memoria si no.
+ * La clave de docente local es "docente" salvo que DOCENTE_CLAVE diga otra.
+ *
+ *   node dev.js [puerto]
+ */
+
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { manejar } from './api/_lib/rutas.js';
+import { crearStoreMemoria } from './api/_lib/store-memoria.js';
+import { crearStoreRedis } from './api/_lib/store-redis.js';
+
+const RAIZ = fileURLToPath(new URL('.', import.meta.url));
+const PUERTO = Number(process.argv[2] ?? process.env.PORT ?? 3000);
+const CLAVE = process.env.DOCENTE_CLAVE ?? 'docente';
+
+const { store, almacen } = (() => {
+  try {
+    return { store: crearStoreRedis(), almacen: 'Upstash Redis' };
+  } catch {
+    return { store: crearStoreMemoria(), almacen: 'memoria (se pierde al cerrar)' };
+  }
+})();
+
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+async function leerCuerpo(req) {
+  const trozos = [];
+  for await (const trozo of req) trozos.push(trozo);
+  if (trozos.length === 0) return null;
+  try { return JSON.parse(Buffer.concat(trozos).toString('utf8')); } catch { return null; }
+}
+
+function rutaEstatica(pathname) {
+  if (pathname === '/') return '/index.html';
+  if (pathname === '/docente') return '/docente.html';
+  if (/^\/a\/[^/]+$/.test(pathname)) return '/a.html';
+  return pathname;
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PUERTO}`);
+  const partes = url.pathname.split('/').filter(Boolean);
+
+  if (partes[0] === 'api') {
+    const cuerpo = req.method === 'GET' ? null : await leerCuerpo(req);
+    let resultado;
+    try {
+      resultado = await manejar(
+        { metodo: req.method, segmentos: partes.slice(1), cuerpo, autorizacion: req.headers.authorization },
+        { store, clave: CLAVE },
+      );
+    } catch (falla) {
+      console.error(falla);
+      resultado = { estado: 503, cuerpo: { error: 'El servicio no está disponible' } };
+    }
+    res.statusCode = resultado.estado;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(resultado.cuerpo));
+    return;
+  }
+
+  const destino = join(RAIZ, normalize(rutaEstatica(url.pathname)).replace(/^(\.\.[/\\])+/, ''));
+  if (!destino.startsWith(RAIZ) || destino.includes(`${RAIZ}api`)) {
+    res.statusCode = 404;
+    res.end('No encontrado');
+    return;
+  }
+  try {
+    const contenido = await readFile(destino);
+    res.setHeader('Content-Type', TIPOS[extname(destino)] ?? 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(contenido);
+  } catch {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('No encontrado');
+  }
+}).listen(PUERTO, () => {
+  console.log(`orden-alumnos en http://localhost:${PUERTO}`);
+  console.log(`almacén: ${almacen}`);
+  console.log(`clave de docente: ${process.env.DOCENTE_CLAVE ? '(de DOCENTE_CLAVE)' : 'docente'}`);
+});
