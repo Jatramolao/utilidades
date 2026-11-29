@@ -1,0 +1,51 @@
+/**
+ * Almacén en memoria con la misma interfaz que el de Redis. Sirve para las
+ * pruebas y para `npm run dev` sin credenciales. Se copia todo lo que entra y
+ * sale para que nadie modifique el estado por referencia, como pasa en Redis.
+ */
+
+export function crearStoreMemoria() {
+  const metas = new Map();
+  const reservas = new Map();
+  const copia = (x) => structuredClone(x);
+  const deAgenda = (id) => {
+    if (!reservas.has(id)) reservas.set(id, new Map());
+    return reservas.get(id);
+  };
+
+  return {
+    async crearAgenda(meta) {
+      if (metas.has(meta.id)) return false;
+      metas.set(meta.id, copia(meta));
+      return true;
+    },
+    async listarAgendas() {
+      return [...metas.values()].map(copia);
+    },
+    async leerAgenda(id) {
+      return metas.has(id) ? copia(metas.get(id)) : null;
+    },
+    async leerReservas(id) {
+      return Object.fromEntries([...(reservas.get(id) ?? [])].map(([b, d]) => [b, copia(d)]));
+    },
+    async reservar(id, bloque, datos) {
+      const r = deAgenda(id);
+      if (r.has(bloque)) return false;
+      r.set(bloque, copia(datos));
+      return true;
+    },
+    async liberar(id, bloque) {
+      return reservas.get(id)?.delete(bloque) ?? false;
+    },
+    async cambiarEstado(id, estado) {
+      const meta = metas.get(id);
+      if (!meta) return null;
+      meta.estado = estado;
+      return copia(meta);
+    },
+    async borrarAgenda(id) {
+      metas.delete(id);
+      reservas.delete(id);
+    },
+  };
+}
