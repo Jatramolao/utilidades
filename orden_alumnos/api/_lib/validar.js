@@ -1,0 +1,63 @@
+/**
+ * Validación de lo que llega del cliente. El servidor no confía en el
+ * navegador: todo largo, formato y rango se vuelve a revisar aquí.
+ */
+
+import { cortarBloques, aMinutos, CAMBIO_DEFECTO } from '../../js/bloques.js';
+
+export const MAX_TITULO = 80;
+export const MAX_GRUPO = 60;
+export const MAX_INTEGRANTES = 200;
+
+const FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function texto(valor, max, nombre) {
+  if (typeof valor !== 'string') return { error: `Falta ${nombre}` };
+  const limpio = valor.trim().replace(/\s+/g, ' ');
+  if (!limpio) return { error: `Falta ${nombre}` };
+  if (limpio.length > max) return { error: `${nombre} admite hasta ${max} caracteres` };
+  return { valor: limpio };
+}
+
+function fechaValida(valor) {
+  const m = FECHA.exec(String(valor));
+  if (!m) return false;
+  const [anio, mes, dia] = m.slice(1).map(Number);
+  const d = new Date(Date.UTC(anio, mes - 1, dia));
+  return d.getUTCFullYear() === anio && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
+export function validarNuevaAgenda(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object') return { error: 'Faltan los datos de la agenda' };
+
+  const titulo = texto(cuerpo.titulo, MAX_TITULO, 'el título');
+  if (titulo.error) return titulo;
+  if (!fechaValida(cuerpo.fecha)) return { error: 'Fecha inválida' };
+
+  const cambio = cuerpo.cambio === undefined || cuerpo.cambio === '' ? CAMBIO_DEFECTO : Number(cuerpo.cambio);
+  const corte = cortarBloques(cuerpo.inicio, cuerpo.fin, cambio);
+  if (corte.error) return corte;
+
+  return {
+    agenda: {
+      titulo: titulo.valor,
+      fecha: cuerpo.fecha,
+      inicio: cuerpo.inicio,
+      fin: cuerpo.fin,
+      cambio,
+      bloques: corte.bloques,
+    },
+  };
+}
+
+export function validarReserva(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object') return { error: 'Faltan los datos de la reserva' };
+  if (aMinutos(cuerpo.bloque) === null) return { error: 'Bloque inválido' };
+
+  const grupo = texto(cuerpo.grupo, MAX_GRUPO, 'el nombre del grupo');
+  if (grupo.error) return grupo;
+  const integrantes = texto(cuerpo.integrantes, MAX_INTEGRANTES, 'los integrantes');
+  if (integrantes.error) return integrantes;
+
+  return { reserva: { bloque: cuerpo.bloque, grupo: grupo.valor, integrantes: integrantes.valor } };
+}
