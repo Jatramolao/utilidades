@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel docente · Agenda</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script type="module" src="/js/docente.js"></script>
+</head>
+<body>
+  <main class="contenedor">
+
+    <section id="vista-login" hidden>
+      <h1>Panel docente</h1>
+      <form id="form-login">
+        <label for="clave">Contraseña</label>
+        <input id="clave" type="password" autocomplete="current-password" required>
+        <p id="error-login" class="nota error" role="alert"></p>
+        <button type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <section id="vista-lista" hidden>
+      <div class="fila-acciones" style="justify-content: space-between; align-items: baseline;">
+        <h1>Tus agendas</h1>
+        <button id="salir" class="secundario" type="button">Salir</button>
+      </div>
+
+      <form id="form-nueva" class="tarjeta">
+        <h2 style="margin-top:0">Nueva agenda</h2>
+        <label for="titulo">Título</label>
+        <input id="titulo" name="titulo" maxlength="80" required placeholder="Presentaciones Taller II">
+        <div class="campos">
+          <div><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date" required></div>
+          <div><label for="inicio">Desde</label><input id="inicio" name="inicio" type="time" step="60" required></div>
+          <div><label for="fin">Hasta</label><input id="fin" name="fin" type="time" step="60" required></div>
+          <div><label for="cambio">Cambio entre grupos (min)</label><input id="cambio" name="cambio" type="number" min="0" max="10" step="1" value="2" required></div>
+        </div>
+        <p id="vista-previa" class="nota" aria-live="polite"></p>
+        <ol id="previa-bloques" class="nota"></ol>
+        <button type="submit">Crear agenda</button>
+      </form>
+
+      <h2>Activas</h2>
+      <div id="agendas-activas"></div>
+      <details>
+        <summary>Archivadas (<span id="conteo-archivadas">0</span>)</summary>
+        <div id="agendas-archivadas"></div>
+      </details>
+    </section>
+
+    <section id="vista-detalle" hidden>
+      <p><a href="#">← Todas las agendas</a></p>
+      <h1 id="detalle-titulo"></h1>
+      <p id="detalle-sub" class="nota"></p>
+
+      <div class="fila-acciones" style="align-items:center">
+        <div id="qr" class="qr" role="button" tabindex="0" title="Ampliar el QR"></div>
+        <div>
+          <p class="nota">Link para los alumnos</p>
+          <p><a id="link-alumno" target="_blank" rel="noopener"></a></p>
+        </div>
+      </div>
+
+      <ol id="detalle-bloques" class="bloques"></ol>
+
+      <div class="fila-acciones">
+        <button id="copiar" type="button">Copiar lista</button>
+        <button id="archivar" class="secundario" type="button"></button>
+        <button id="borrar" class="peligro" type="button">Borrar agenda</button>
+      </div>
+      <p id="aviso-detalle" class="nota" aria-live="polite"></p>
+    </section>
+
+  </main>
+</body>
+</html>
