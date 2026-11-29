@@ -41,6 +41,9 @@ async function leerCuerpo(req) {
   try { return JSON.parse(Buffer.concat(trozos).toString('utf8')); } catch { return null; }
 }
 
+const PAGINAS = /^(index|docente|a)\.html$/;
+const PUBLICO = /^(js|css)\/[\w\-./]+\.(js|css|svg)$/;
+
 function rutaEstatica(pathname) {
   if (pathname === '/') return '/index.html';
   if (pathname === '/docente') return '/docente.html';
@@ -71,9 +74,13 @@ createServer(async (req, res) => {
     return;
   }
 
-  const destino = join(RAIZ, normalize(rutaEstatica(url.pathname)).replace(/^(\.\.[/\\])+/, ''));
-  if (!destino.startsWith(RAIZ) || destino.includes(`${RAIZ}api`)) {
+  // Lista blanca, no negra: en macOS el sistema de archivos no distingue
+  // mayúsculas, así que una negra dejaba pasar /API/_lib/rutas.js (código del servidor).
+  const relativa = normalize(rutaEstatica(url.pathname)).replace(/^[/\\]+/, '');
+  const destino = join(RAIZ, relativa);
+  if (!(PAGINAS.test(relativa) || PUBLICO.test(relativa)) || !destino.startsWith(RAIZ)) {
     res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end('No encontrado');
     return;
   }
