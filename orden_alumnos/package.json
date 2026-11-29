@@ -1,0 +1,12 @@
+{
+  "name": "orden-alumnos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agenda de presentaciones por bloques de 15 minutos. Sin cuentas, sin dependencias.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "node dev.js"
+  }
+}
