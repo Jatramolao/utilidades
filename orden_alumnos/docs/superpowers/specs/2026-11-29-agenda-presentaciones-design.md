@@ -19,11 +19,13 @@ mismo bloque**, aunque se inscriban al mismo tiempo.
 | Persistencia | Las agendas **no expiran**. Viven hasta que el docente las borra. |
 | Varias agendas | El docente mantiene **varias agendas a la vez**, cada una con su link independiente. |
 | Cuentas | Ninguna para alumnos. El docente entra con **una contraseña** (variable de entorno). |
+| Cambio entre grupos | **2 minutos por defecto** entre un bloque y el siguiente, ajustable de 0 a 10 al crear la agenda. |
 
 ## Fuera de alcance (YAGNI)
 
 - Varias jornadas dentro de una misma agenda: se crea una agenda por jornada.
-- Duración de bloque distinta de 15 minutos, pausas entre bloques.
+- Duración de bloque distinta de 15 minutos. Pausas largas (recreo) a mitad de
+  jornada: se crean dos agendas.
 - Impedir que un mismo grupo tome dos bloques: el docente lo ve y libera uno.
 - Que el alumno cambie o cancele su propia reserva.
 - Notificaciones, correos, exportar a planilla (sí hay "copiar lista" como texto).
@@ -56,11 +58,16 @@ propia base Redis o compartiendo la de `nube-palabras` con prefijo de claves
   encabezado `Authorization: Bearer <clave>` en cada llamada de docente.
 - Lista las agendas **activas** (y, plegadas, las archivadas), ordenadas por
   fecha: título, fecha, horario, `tomados / total`, link del alumno.
-- Botón **Nueva agenda**: título, fecha, hora de inicio, hora de fin.
-  - Validación: fin > inicio; el rango se corta en bloques de 15 min; si el
-    rango no es múltiplo de 15, el último bloque incompleto se descarta y se
-    avisa ("12:10 → el último bloque termina a las 12:00").
-  - Máximo 40 bloques (10 horas) por agenda.
+- Botón **Nueva agenda**: título, fecha, hora de inicio, hora de fin y
+  **minutos de cambio entre grupos** (por defecto 2, de 0 a 10).
+  - Corte: cada bloque dura 15 min y el siguiente empieza `cambio` minutos
+    después de que termina el anterior. Con 2 min: 10:00–10:15, 10:17–10:32,
+    10:34–10:49… No hay cambio después del último bloque.
+  - Se crean tantos bloques como caben completos antes de la hora de fin. Si
+    sobra tiempo, se avisa en la vista previa ("10:00–12:00 con 2 min de cambio
+    → 7 bloques, el último termina a las 11:57").
+  - El formulario muestra esa **vista previa** de los bloques antes de crear.
+  - Validación: fin > inicio, cabe al menos un bloque, máximo 40 bloques.
 - Al entrar a una agenda (`/docente#<id>`):
   - Lista de bloques en vivo (sondeo cada 3 s), con grupo e integrantes.
   - **Liberar** en cada bloque tomado, con confirmación.
@@ -73,7 +80,7 @@ propia base Redis o compartiendo la de `nube-palabras` con prefijo de claves
 ### 2. Reserva del alumno — `/a/<id>`
 
 - Encabezado: título y fecha de la agenda.
-- Lista de bloques `10:00–10:15`: libres (botón) y tomados (con el nombre del
+- Lista de bloques `10:00–10:15`, `10:17–10:32`…: libres (botón) y tomados (con el nombre del
   grupo, para que el curso vea el orden).
 - Al tocar uno libre: formulario con **nombre del grupo** (obligatorio, ≤ 60
   caracteres) e **integrantes** (obligatorio, ≤ 200 caracteres, texto libre).
@@ -98,7 +105,7 @@ Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
 | Clave | Tipo | Contenido |
 |---|---|---|
 | `agenda:indice` | SET | ids de todas las agendas |
-| `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, bloques: ["10:00", …], estado: "activa"\|"archivada", creada}` |
+| `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, cambio, bloques: ["10:00", "10:17", …], estado: "activa"\|"archivada", creada}` |
 | `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada}` |
 
 - `id`: 6 caracteres aleatorios de un alfabeto sin ambiguos (sin `0 O 1 l I`).
@@ -119,7 +126,7 @@ Todo bajo `/api`, JSON. Las rutas de docente exigen `Authorization: Bearer
 | Método y ruta | Quién | Qué hace |
 |---|---|---|
 | `GET /api/agendas` | docente | Lista agendas con `tomados/total`. |
-| `POST /api/agendas` | docente | Crea agenda `{titulo, fecha, inicio, fin}` → `{id, …}`. |
+| `POST /api/agendas` | docente | Crea agenda `{titulo, fecha, inicio, fin, cambio}` → `{id, …}`. |
 | `GET /api/agendas/<id>` | público | Meta + bloques con su reserva. **Para el público, sin `integrantes`**: solo `grupo`. Con clave de docente, completo. |
 | `POST /api/agendas/<id>/reservas` | público | `{bloque, grupo, integrantes}` → 201, o 409 `tomado`, 409 `cerrada`, 404, 400. |
 | `DELETE /api/agendas/<id>/reservas/<bloque>` | docente | Libera un bloque (`<bloque>` va como `1015`, sin los dos puntos). |
@@ -140,7 +147,8 @@ orden_alumnos/
   api/index.js                         función única de Vercel
   api/_lib/camino.js                   resolución de ruta (igual que nube-palabras)
   api/_lib/rutas.js                    handlers, reciben (peticion, store)
-  api/_lib/bloques.js                  puro: cortar rango en bloques de 15 min
+  api/_lib/bloques.js                  puro: cortar rango en bloques de 15 min + cambio
+                                       (lo usa también el cliente para la vista previa)
   api/_lib/validar.js                  puro: validación de entradas
   api/_lib/auth.js                     comparación de clave en tiempo constante
   api/_lib/store-memoria.js            store en memoria (pruebas, local)
@@ -168,8 +176,11 @@ Interfaz del store (la misma en memoria y Redis):
 1. **Carrera**: 20 `reservar` simultáneos al mismo bloque → exactamente 1 éxito
    y 19 `tomado`. Contra el store de memoria y, si hay credenciales en el
    entorno, contra Redis real.
-2. **Bloques**: 10:00–12:00 → 8 bloques; 10:00–12:10 → 8 y aviso; fin ≤ inicio
-   → error; > 40 bloques → error.
+2. **Bloques**: 10:00–12:00 con cambio 0 → 8 bloques; con cambio 2 → 7
+   bloques (10:00, 10:17 … 11:42, último termina 11:57); 10:00–10:32 con
+   cambio 2 → 2 bloques exactos (sin cambio tras el último); fin ≤ inicio →
+   error; rango menor a 15 min → error; > 40 bloques → error; cambio fuera de
+   0–10 → error.
 3. **Aislamiento**: reservar en la agenda A no aparece en la B.
 4. **Auth**: sin clave o con clave errónea, las rutas de docente dan 401;
    el `GET` público no expone `integrantes`.
