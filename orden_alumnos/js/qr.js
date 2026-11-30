@@ -7,7 +7,7 @@
  * de compilación por ~200 líneas de algoritmo que no va a cambiar nunca.
  *
  * Las versiones 1-5 con ECC L y un solo bloque cubren hasta 106 caracteres —
- * de sobra para una URL como https://nube-palabras.vercel.app/r?s=ABCD — y al
+ * de sobra para una URL como https://ejemplo.vercel.app/a/abc234 — y al
  * ser un solo bloque no hace falta intercalar bloques de corrección.
  */
 

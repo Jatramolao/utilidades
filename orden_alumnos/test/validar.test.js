@@ -41,3 +41,9 @@ test('rechaza reservas incompletas o largas', () => {
   assert.ok(validarReserva({ bloque: '10:17', grupo: 'x'.repeat(61), integrantes: 'Ana' }).error);
   assert.ok(validarReserva({ bloque: '10:17', grupo: 'G', integrantes: 'x'.repeat(201) }).error);
 });
+
+test('rechaza valores que no son texto (arreglos de un elemento)', () => {
+  assert.ok(validarNuevaAgenda({ ...BUENA, fecha: ['2026-12-03'] }).error);
+  assert.ok(validarNuevaAgenda({ ...BUENA, inicio: ['10:00'] }).error);
+  assert.ok(validarReserva({ bloque: ['10:17'], grupo: 'G', integrantes: 'Ana' }).error);
+});

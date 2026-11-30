@@ -21,7 +21,8 @@ npm run dev     # http://localhost:3000 — clave de docente: "docente"
 
 Sin credenciales de Redis usa memoria (se pierde al cerrar). Con
 `UPSTASH_REDIS_REST_URL`/`TOKEN` o `KV_REST_API_URL`/`TOKEN` en el entorno usa
-Redis, y `npm test` corre además el contrato del almacén contra Redis real.
+Redis, y `npm test` corre además el contrato del almacén contra Redis real. No corras las pruebas con las credenciales
+de producción: crean y borran agendas de prueba en esa base.
 
 ## Despliegue (Vercel)
 
@@ -29,7 +30,9 @@ Redis, y `npm test` corre además el contrato del almacén contra Redis real.
 2. Storage → conectar una base Upstash Redis (puede ser la misma de
    `nube-palabras`: aquí todas las claves empiezan con `agenda:`).
 3. Variables de entorno → `DOCENTE_CLAVE` con una contraseña larga.
-4. Desplegar y abrir `/docente`.
+4. Volver a desplegar (Deployments → Redeploy) después de conectar Storage y fijar
+   `DOCENTE_CLAVE`: el primer despliegue ocurre antes de que existan y responde
+   "Falta configurar…". Luego abrir `/docente`.
 
 ## Diseño
 

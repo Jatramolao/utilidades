@@ -2,7 +2,8 @@ import { pedir, sondear, leerLocal, guardarLocal, borrarLocal } from './api.js';
 import { el, vaciar, formatearFecha } from './dom.js';
 
 const $ = (selector) => document.querySelector(selector);
-const id = location.pathname.split('/').filter(Boolean)[1] ?? '';
+const id = (location.pathname.split('/').filter(Boolean)[1] ?? '').toLowerCase();
+const ID_VALIDO = /^[a-hjkmnp-z2-9]{6}$/.test(id);
 const CLAVE_MIA = `agenda:reserva:${id}`;
 
 let agenda = null;
@@ -43,6 +44,12 @@ function pintar() {
 
 let ultimaPeticion = 0;
 
+function noExiste() {
+  $('#titulo').textContent = 'Esta agenda no existe';
+  $('#subtitulo').textContent = 'Revisa el link que te compartió tu docente.';
+  vaciar($('#bloques'));
+}
+
 async function cargar() {
   const numero = ++ultimaPeticion;
   let r;
@@ -55,9 +62,7 @@ async function cargar() {
   if (numero !== ultimaPeticion) return;
   $('#aviso-red').hidden = r.estado < 500;
   if (r.estado === 404) {
-    $('#titulo').textContent = 'Esta agenda no existe';
-    $('#subtitulo').textContent = 'Revisa el link que te compartió tu docente.';
-    vaciar($('#bloques'));
+    noExiste();
     return;
   }
   if (r.estado !== 200) return;
@@ -118,4 +123,5 @@ form.addEventListener('submit', async (evento) => {
   }
 });
 
-sondear(cargar, 3000);
+if (ID_VALIDO) sondear(cargar, 3000);
+else noExiste();

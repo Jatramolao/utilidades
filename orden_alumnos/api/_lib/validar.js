@@ -20,7 +20,8 @@ function texto(valor, max, nombre) {
 }
 
 function fechaValida(valor) {
-  const m = FECHA.exec(String(valor));
+  if (typeof valor !== 'string') return false;
+  const m = FECHA.exec(valor);
   if (!m) return false;
   const [anio, mes, dia] = m.slice(1).map(Number);
   const d = new Date(Date.UTC(anio, mes - 1, dia));
@@ -35,6 +36,7 @@ export function validarNuevaAgenda(cuerpo) {
   if (!fechaValida(cuerpo.fecha)) return { error: 'Fecha inválida' };
 
   const cambio = cuerpo.cambio === undefined || cuerpo.cambio === '' ? CAMBIO_DEFECTO : Number(cuerpo.cambio);
+  if (typeof cuerpo.inicio !== 'string' || typeof cuerpo.fin !== 'string') return { error: 'Horario inválido' };
   const corte = cortarBloques(cuerpo.inicio, cuerpo.fin, cambio);
   if (corte.error) return corte;
 
@@ -52,7 +54,7 @@ export function validarNuevaAgenda(cuerpo) {
 
 export function validarReserva(cuerpo) {
   if (!cuerpo || typeof cuerpo !== 'object') return { error: 'Faltan los datos de la reserva' };
-  if (aMinutos(cuerpo.bloque) === null) return { error: 'Bloque inválido' };
+  if (typeof cuerpo.bloque !== 'string' || aMinutos(cuerpo.bloque) === null) return { error: 'Bloque inválido' };
 
   const grupo = texto(cuerpo.grupo, MAX_GRUPO, 'el nombre del grupo');
   if (grupo.error) return grupo;

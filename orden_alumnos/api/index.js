@@ -26,10 +26,9 @@ async function leerCuerpo(req) {
 export default async function handler(req, res) {
   const url = new URL(req.url, `https://${req.headers.host ?? 'localhost'}`);
   const { segmentos } = resolverPeticion(url);
-  const cuerpo = req.method === 'GET' ? null : await leerCuerpo(req);
-
   let resultado;
   try {
+    const cuerpo = req.method === 'GET' ? null : await leerCuerpo(req);
     resultado = await manejar(
       { metodo: req.method, segmentos, cuerpo, autorizacion: req.headers.authorization },
       { store: obtenerStore(), clave: process.env.DOCENTE_CLAVE },

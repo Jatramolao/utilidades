@@ -24,52 +24,77 @@ export function metaDePrueba(extra = {}) {
   };
 }
 
+// Corre el cuerpo de la prueba y borra siempre las agendas que creó, aunque
+// falle una aserción: así no quedan restos en un Redis real.
+async function conLimpieza(store, cuerpo) {
+  const creadas = [];
+  const nueva = (extra) => {
+    const meta = metaDePrueba(extra);
+    creadas.push(meta.id);
+    return meta;
+  };
+  try {
+    await cuerpo(nueva);
+  } finally {
+    for (const id of creadas) {
+      try { await store.borrarAgenda(id); } catch { /* limpieza best-effort */ }
+    }
+  }
+}
+
 export function probarContrato(nombre, crear, opciones = {}) {
   test(`${nombre}: crea, lee y lista agendas`, opciones, async () => {
     const store = await crear();
-    const meta = metaDePrueba();
-    assert.equal(await store.crearAgenda(meta), true);
-    assert.equal(await store.crearAgenda(meta), false, 'no pisa un id existente');
-    assert.deepEqual(await store.leerAgenda(meta.id), meta);
-    const ids = (await store.listarAgendas()).map((a) => a.id);
-    assert.ok(ids.includes(meta.id));
-    assert.equal(await store.leerAgenda('nohayy'), null);
-    await store.borrarAgenda(meta.id);
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      assert.equal(await store.crearAgenda(meta), true);
+      assert.equal(await store.crearAgenda(meta), false, 'no pisa un id existente');
+      assert.deepEqual(await store.leerAgenda(meta.id), meta);
+      const ids = (await store.listarAgendas()).map((a) => a.id);
+      assert.ok(ids.includes(meta.id));
+      assert.equal(await store.leerAgenda('nohayy'), null);
+      await store.borrarAgenda(meta.id);
+    });
   });
 
   test(`${nombre}: 20 reservas simultáneas al mismo bloque, gana una`, opciones, async () => {
     const store = await crear();
-    const meta = metaDePrueba();
-    await store.crearAgenda(meta);
-    const intentos = Array.from({ length: 20 }, (_, i) =>
-      store.reservar(meta.id, '10:00', { grupo: `G${i}`, integrantes: 'x', creada: 'ahora' }),
-    );
-    const resultados = await Promise.all(intentos);
-    assert.equal(resultados.filter(Boolean).length, 1);
-    assert.equal(Object.keys(await store.leerReservas(meta.id)).length, 1);
-    await store.borrarAgenda(meta.id);
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      const intentos = Array.from({ length: 20 }, (_, i) =>
+        store.reservar(meta.id, '10:00', { grupo: `G${i}`, integrantes: 'x', creada: 'ahora' }),
+      );
+      const resultados = await Promise.all(intentos);
+      assert.equal(resultados.filter(Boolean).length, 1);
+      assert.equal(Object.keys(await store.leerReservas(meta.id)).length, 1);
+      await store.borrarAgenda(meta.id);
+    });
   });
 
   test(`${nombre}: las agendas no se mezclan`, opciones, async () => {
     const store = await crear();
-    const a = metaDePrueba();
-    const b = metaDePrueba();
-    await store.crearAgenda(a);
-    await store.crearAgenda(b);
-    await store.reservar(a.id, '10:00', { grupo: 'A', integrantes: 'x', creada: 'ahora' });
-    assert.deepEqual(await store.leerReservas(b.id), {});
-    assert.equal(await store.reservar(b.id, '10:00', { grupo: 'B', integrantes: 'y', creada: 'ahora' }), true);
-    await store.borrarAgenda(a.id);
-    await store.borrarAgenda(b.id);
+    await conLimpieza(store, async (nueva) => {
+      const a = nueva();
+      const b = nueva();
+      await store.crearAgenda(a);
+      await store.crearAgenda(b);
+      await store.reservar(a.id, '10:00', { grupo: 'A', integrantes: 'x', creada: 'ahora' });
+      assert.deepEqual(await store.leerReservas(b.id), {});
+      assert.equal(await store.reservar(b.id, '10:00', { grupo: 'B', integrantes: 'y', creada: 'ahora' }), true);
+      await store.borrarAgenda(a.id);
+      await store.borrarAgenda(b.id);
+    });
   });
 
   test(`${nombre}: libera, cambia estado y borra`, opciones, async () => {
     const store = await crear();
-    const meta = metaDePrueba();
-    await store.crearAgenda(meta);
-    await store.reservar(meta.id, '10:17', { grupo: 'G', integrantes: 'x', creada: 'ahora' });
-    assert.deepEqual(await store.leerReservas(meta.id), {
-      '10:17': { grupo: 'G', integrantes: 'x', creada: 'ahora' },
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      await store.reservar(meta.id, '10:17', { grupo: 'G', integrantes: 'x', creada: 'ahora' });
+      assert.deepEqual(await store.leerReservas(meta.id), {
+        '10:17': { grupo: 'G', integrantes: 'x', creada: 'ahora' },
     });
     assert.equal(await store.liberar(meta.id, '10:17'), true);
     assert.equal(await store.liberar(meta.id, '10:17'), false);
@@ -83,5 +108,6 @@ export function probarContrato(nombre, crear, opciones = {}) {
     assert.equal(await store.leerAgenda(meta.id), null);
     assert.deepEqual(await store.leerReservas(meta.id), {});
     assert.ok(!(await store.listarAgendas()).some((x) => x.id === meta.id));
+    });
   });
 }
