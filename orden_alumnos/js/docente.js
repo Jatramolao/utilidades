@@ -14,6 +14,32 @@ function mostrar(vista) {
   for (const nombre of ['login', 'lista', 'detalle']) $(`#vista-${nombre}`).hidden = nombre !== vista;
 }
 
+const ID_VALIDO = /^[a-hjkmnp-z2-9]{6}$/; // mismo alfabeto que api/_lib/ids.js
+const SIN_CONEXION = 'Sin conexión. Intenta de nuevo.';
+
+function avisar(salida, texto, esError = false) {
+  salida.textContent = texto;
+  salida.classList.toggle('error', esError);
+}
+
+/**
+ * Ejecuta una acción del usuario. Devuelve la respuesta si salió bien; si falla
+ * (sin red o estado no OK) avisa en `salida` y devuelve null. Un 401 ya lo maneja api().
+ */
+async function accion(fn, salida) {
+  avisar(salida, '');
+  let r;
+  try {
+    r = await fn();
+  } catch {
+    avisar(salida, SIN_CONEXION, true);
+    return null;
+  }
+  if (r.estado >= 200 && r.estado < 300) return r;
+  if (r.estado !== 401) avisar(salida, r.datos?.error ?? 'No se pudo completar la acción', true);
+  return null;
+}
+
 /** Toda llamada de docente pasa por aquí: un 401 devuelve al login. */
 async function api(metodo, ruta, cuerpo) {
   const r = await pedir(metodo, ruta, { cuerpo, clave });
@@ -30,7 +56,13 @@ async function api(metodo, ruta, cuerpo) {
 $('#form-login').addEventListener('submit', async (evento) => {
   evento.preventDefault();
   const intento = $('#clave').value;
-  const r = await pedir('GET', 'agendas', { clave: intento });
+  let r;
+  try {
+    r = await pedir('GET', 'agendas', { clave: intento });
+  } catch {
+    $('#error-login').textContent = SIN_CONEXION;
+    return;
+  }
   if (r.estado === 200) {
     clave = intento;
     guardarClave(clave);
@@ -106,15 +138,12 @@ formNueva.addEventListener('submit', async (evento) => {
   const boton = formNueva.querySelector('[type=submit]');
   boton.disabled = true;
   try {
-    const r = await api('POST', 'agendas', { ...datos, cambio: Number(datos.cambio) });
-    if (r.estado === 201) {
+    const r = await accion(() => api('POST', 'agendas', { ...datos, cambio: Number(datos.cambio) }), $('#vista-previa'));
+    if (r) {
       formNueva.reset();
       formNueva.cambio.value = CAMBIO_DEFECTO;
       vistaPrevia();
       location.hash = r.datos.id;
-    } else if (r.estado !== 401) {
-      $('#vista-previa').textContent = r.datos?.error ?? 'No se pudo crear la agenda';
-      $('#vista-previa').classList.add('error');
     }
   } finally {
     boton.disabled = false;
@@ -152,6 +181,7 @@ function pintarDetalle() {
 
 async function cargarDetalle(id) {
   const r = await api('GET', `agendas/${id}`);
+  if (location.hash.slice(1) !== id) return; // respuesta vieja: ya se navegó a otra vista
   if (r.estado === 404) {
     agenda = null;
     $('#detalle-titulo').textContent = 'Esta agenda no existe';
@@ -166,8 +196,9 @@ async function cargarDetalle(id) {
 
 async function liberar(b) {
   if (!confirm(`¿Liberar el bloque ${b.inicio}–${b.fin} de "${b.grupo}"?`)) return;
-  await api('DELETE', `agendas/${agenda.id}/reservas/${b.inicio.replace(':', '')}`);
-  await cargarDetalle(agenda.id);
+  const id = agenda.id;
+  const r = await accion(() => api('DELETE', `agendas/${id}/reservas/${b.inicio.replace(':', '')}`), $('#aviso-detalle'));
+  if (r) await cargarDetalle(id);
 }
 
 function textoLista(a) {
@@ -180,6 +211,7 @@ function textoLista(a) {
 
 $('#copiar').addEventListener('click', async () => {
   if (!agenda) return;
+  avisar($('#aviso-detalle'), '');
   const texto = textoLista(agenda);
   try {
     await navigator.clipboard.writeText(texto);
@@ -191,21 +223,24 @@ $('#copiar').addEventListener('click', async () => {
 
 $('#archivar').addEventListener('click', async () => {
   if (!agenda) return;
+  const id = agenda.id;
   const estado = agenda.estado === 'activa' ? 'archivada' : 'activa';
-  await api('PATCH', `agendas/${agenda.id}`, { estado });
-  await cargarDetalle(agenda.id);
+  const r = await accion(() => api('PATCH', `agendas/${id}`, { estado }), $('#aviso-detalle'));
+  if (r) await cargarDetalle(id);
 });
 
 $('#borrar').addEventListener('click', async () => {
   if (!agenda) return;
+  avisar($('#aviso-detalle'), '');
+  const id = agenda.id;
   const escrito = prompt(`Esto borra la agenda y todas sus reservas, sin vuelta atrás.\nPara confirmar, escribe el título:\n\n${agenda.titulo}`);
   if (escrito === null) return;
   if (escrito.trim() !== agenda.titulo) {
     alert('El título no coincide. No se borró nada.');
     return;
   }
-  const r = await api('DELETE', `agendas/${agenda.id}`);
-  if (r.estado === 200) location.hash = '';
+  const r = await accion(() => api('DELETE', `agendas/${id}`), $('#aviso-detalle'));
+  if (r) location.hash = '';
 });
 
 function alternarQr() {
@@ -232,8 +267,18 @@ function enrutar() {
   if (id) {
     mostrar('detalle');
     agenda = null;
-    $('#aviso-detalle').textContent = '';
+    avisar($('#aviso-detalle'), '');
+    $('#detalle-titulo').textContent = '';
+    $('#detalle-sub').textContent = '';
+    vaciar($('#detalle-bloques'));
     $('#qr').classList.remove('qr-grande');
+    if (!ID_VALIDO.test(id)) {
+      $('#detalle-titulo').textContent = 'Esta agenda no existe';
+      $('#qr').innerHTML = '';
+      $('#link-alumno').removeAttribute('href');
+      $('#link-alumno').textContent = '';
+      return;
+    }
     $('#qr').innerHTML = comoSvg(linkAlumno(id)); // SVG generado aquí, sin datos de alumnos
     $('#link-alumno').href = linkAlumno(id);
     $('#link-alumno').textContent = linkAlumno(id);
