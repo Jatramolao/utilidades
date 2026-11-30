@@ -10,6 +10,9 @@ export function guardarLocal(clave, valor) {
 }
 export const leerClave = () => leerLocal(CLAVE_DOCENTE);
 export const guardarClave = (clave) => guardarLocal(CLAVE_DOCENTE, clave);
+export function borrarLocal(clave) {
+  try { localStorage.removeItem(clave); } catch { /* idem */ }
+}
 export function borrarClave() {
   try { localStorage.removeItem(CLAVE_DOCENTE); } catch { /* idem */ }
 }

@@ -1,4 +1,4 @@
-import { pedir, sondear, leerLocal, guardarLocal } from './api.js';
+import { pedir, sondear, leerLocal, guardarLocal, borrarLocal } from './api.js';
 import { el, vaciar, formatearFecha } from './dom.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -41,14 +41,18 @@ function pintar() {
   lista.append(...agenda.bloques.map((b) => filaBloque(b, cerrada)));
 }
 
+let ultimaPeticion = 0;
+
 async function cargar() {
+  const numero = ++ultimaPeticion;
   let r;
   try {
     r = await pedir('GET', `agendas/${id}`);
   } catch {
-    $('#aviso-red').hidden = false;
+    if (numero === ultimaPeticion) $('#aviso-red').hidden = false;
     return;
   }
+  if (numero !== ultimaPeticion) return;
   $('#aviso-red').hidden = r.estado < 500;
   if (r.estado === 404) {
     $('#titulo').textContent = 'Esta agenda no existe';
@@ -58,6 +62,12 @@ async function cargar() {
   }
   if (r.estado !== 200) return;
   agenda = r.datos;
+  // Si liberaron mi bloque, o lo tomó otro grupo, la marca recordada ya no vale.
+  const mia = leerLocal(CLAVE_MIA);
+  if (mia) {
+    const bloque = agenda.bloques.find((b) => b.inicio === mia.bloque);
+    if (!bloque || !bloque.grupo || bloque.grupo !== mia.grupo) borrarLocal(CLAVE_MIA);
+  }
   pintar();
 }
 
@@ -71,6 +81,7 @@ function abrir(b) {
   $('#dialogo-hora').textContent = `${b.inicio}–${b.fin}`;
   $('#error-reserva').textContent = '';
   $('#aviso-tomado').hidden = true;
+  $('#confirmacion').hidden = true;
   dialogo.showModal();
   form.grupo.focus();
 }
@@ -86,6 +97,7 @@ form.addEventListener('submit', async (evento) => {
     const r = await pedir('POST', `agendas/${id}/reservas`, { cuerpo: { bloque: elegido.inicio, ...datos } });
     if (r.estado === 201) {
       guardarLocal(CLAVE_MIA, { bloque: r.datos.bloque, grupo: r.datos.grupo });
+      ultimaPeticion++; // una carga en vuelo anterior a la reserva ya es vieja
       form.reset();
       dialogo.close();
       $('#confirmacion').textContent = `Listo: "${r.datos.grupo}" quedó en el bloque ${r.datos.bloque}–${r.datos.fin}.`;
