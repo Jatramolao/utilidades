@@ -1,0 +1,109 @@
+import { pedir, sondear, leerLocal, guardarLocal } from './api.js';
+import { el, vaciar, formatearFecha } from './dom.js';
+
+const $ = (selector) => document.querySelector(selector);
+const id = location.pathname.split('/').filter(Boolean)[1] ?? '';
+const CLAVE_MIA = `agenda:reserva:${id}`;
+
+let agenda = null;
+let elegido = null;
+
+function esMia(b) {
+  const mia = leerLocal(CLAVE_MIA);
+  return Boolean(mia && b.grupo && mia.bloque === b.inicio && mia.grupo === b.grupo);
+}
+
+function filaBloque(b, cerrada) {
+  const hora = el('span', { class: 'hora' }, `${b.inicio}–${b.fin}`);
+  if (b.grupo) {
+    const mia = esMia(b);
+    return el('li', { class: mia ? 'bloque tomado mio' : 'bloque tomado' },
+      hora,
+      el('span', { class: 'grupo' }, b.grupo, mia ? el('small', {}, 'Tu grupo') : null),
+    );
+  }
+  return el('li', { class: 'bloque libre' },
+    hora,
+    cerrada
+      ? el('span', { class: 'grupo nota' }, 'Libre')
+      : el('span', { class: 'grupo' }, el('button', { type: 'button', onclick: () => abrir(b) }, 'Reservar')),
+  );
+}
+
+function pintar() {
+  document.title = `${agenda.titulo} · Agenda`;
+  $('#titulo').textContent = agenda.titulo;
+  $('#subtitulo').textContent = `${formatearFecha(agenda.fecha)} · bloques de 15 minutos`;
+  const cerrada = agenda.estado !== 'activa';
+  $('#aviso-cerrada').hidden = !cerrada;
+  const lista = $('#bloques');
+  vaciar(lista);
+  lista.append(...agenda.bloques.map((b) => filaBloque(b, cerrada)));
+}
+
+async function cargar() {
+  let r;
+  try {
+    r = await pedir('GET', `agendas/${id}`);
+  } catch {
+    $('#aviso-red').hidden = false;
+    return;
+  }
+  $('#aviso-red').hidden = r.estado < 500;
+  if (r.estado === 404) {
+    $('#titulo').textContent = 'Esta agenda no existe';
+    $('#subtitulo').textContent = 'Revisa el link que te compartió tu docente.';
+    vaciar($('#bloques'));
+    return;
+  }
+  if (r.estado !== 200) return;
+  agenda = r.datos;
+  pintar();
+}
+
+// --- Reserva --------------------------------------------------------------
+
+const dialogo = $('#dialogo');
+const form = $('#form-reserva');
+
+function abrir(b) {
+  elegido = b;
+  $('#dialogo-hora').textContent = `${b.inicio}–${b.fin}`;
+  $('#error-reserva').textContent = '';
+  $('#aviso-tomado').hidden = true;
+  dialogo.showModal();
+  form.grupo.focus();
+}
+
+$('#cancelar').addEventListener('click', () => dialogo.close());
+
+form.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const boton = form.querySelector('[type=submit]');
+  boton.disabled = true;
+  try {
+    const datos = Object.fromEntries(new FormData(form));
+    const r = await pedir('POST', `agendas/${id}/reservas`, { cuerpo: { bloque: elegido.inicio, ...datos } });
+    if (r.estado === 201) {
+      guardarLocal(CLAVE_MIA, { bloque: r.datos.bloque, grupo: r.datos.grupo });
+      form.reset();
+      dialogo.close();
+      $('#confirmacion').textContent = `Listo: "${r.datos.grupo}" quedó en el bloque ${r.datos.bloque}–${r.datos.fin}.`;
+      $('#confirmacion').hidden = false;
+    } else if (r.datos?.codigo === 'tomado' || r.datos?.codigo === 'cerrada') {
+      // El formulario no se borra: lo escrito sirve para el próximo bloque.
+      dialogo.close();
+      $('#aviso-tomado').textContent = r.datos.error;
+      $('#aviso-tomado').hidden = false;
+    } else {
+      $('#error-reserva').textContent = r.datos?.error ?? 'No se pudo reservar';
+    }
+  } catch {
+    $('#error-reserva').textContent = 'Sin conexión. Intenta de nuevo.';
+  } finally {
+    boton.disabled = false;
+    await cargar();
+  }
+});
+
+sondear(cargar, 3000);
