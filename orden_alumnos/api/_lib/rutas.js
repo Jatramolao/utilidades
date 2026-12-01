@@ -110,6 +110,8 @@ async function reservar(store, id, cuerpo) {
       'repetido',
     );
   }
+  if (r.motivo === 'cerrada') return fallo(409, 'Las inscripciones están cerradas', 'cerrada');
+  if (r.motivo === 'no-existe') return noExiste();
   if (!r.ok) return fallo(409, 'Otro grupo tomó ese bloque recién, elige otro', 'tomado');
   return ok(201, { bloque, fin: finDeBloque(bloque), grupo });
 }

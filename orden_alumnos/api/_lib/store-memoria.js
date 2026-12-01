@@ -34,6 +34,9 @@ export function crearStoreMemoria() {
       return Object.fromEntries([...(reservas.get(id) ?? [])].map(([b, d]) => [b, copia(d)]));
     },
     async reservar(id, bloque, datos) {
+      const meta = metas.get(id);
+      if (!meta) return { ok: false, motivo: 'no-existe' };
+      if (meta.estado !== 'activa') return { ok: false, motivo: 'cerrada' };
       const r = deAgenda(id);
       const g = gruposDe(id);
       if (datos.clave && g.has(datos.clave)) return { ok: false, motivo: 'repetido', bloque: g.get(datos.clave) };

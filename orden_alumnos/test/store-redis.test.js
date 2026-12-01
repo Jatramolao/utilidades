@@ -22,20 +22,69 @@ probarContrato('redis emulado', () => {
   return crearStoreRedis({ entorno: {}, ...CRED, fetch: falso.fetch });
 });
 
+// Revisa cada comando enviado: prefijo agenda: y ningún vencimiento, también dentro de los scripts.
+function revisarComandos(comandos) {
+  for (const [cmd, ...resto] of comandos) {
+    const partes = resto.map(String);
+    assert.ok(!['EXPIRE', 'PEXPIRE', 'EXPIREAT', 'SETEX'].includes(cmd), `${cmd} fija vencimiento`);
+    if (cmd === 'EVAL') {
+      const [script, cuantas, ...args] = partes;
+      assert.doesNotMatch(script, /EXPIRE|SETEX|'EX'|'PX'/i, 'un script fija vencimiento');
+      for (const clave of args.slice(0, Number(cuantas))) assert.match(clave, /^agenda:/);
+    } else {
+      assert.ok(!partes.some((p) => /^(EX|PX|EXAT|PXAT)$/i.test(p)), `${cmd} con vencimiento`);
+      if (cmd !== 'MGET') assert.match(partes[0], /^agenda:/);
+    }
+  }
+}
+
 test('las claves llevan el prefijo agenda: y nada vence', async () => {
   const falso = crearRedisFalso();
   const store = crearStoreRedis({ entorno: {}, ...CRED, fetch: falso.fetch });
   const meta = metaDePrueba();
   await store.crearAgenda(meta);
-  await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora' });
+  await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
   await store.cambiarEstado(meta.id, 'archivada');
   await store.listarAgendas();
+  await store.borrarAgenda(meta.id);
+  revisarComandos(falso.comandos);
+});
 
-  for (const [cmd, clave, ...resto] of falso.comandos) {
-    assert.ok(!['EXPIRE', 'PEXPIRE', 'EXPIREAT', 'SETEX'].includes(cmd), `${cmd} fija vencimiento`);
-    assert.ok(!resto.map(String).some((p) => /^(EX|PX|EXAT|PXAT)$/i.test(p)), `${cmd} con vencimiento`);
-    if (cmd !== 'MGET') assert.match(clave, /^agenda:/);
+test('H01/H04: cada escritura es un solo EVAL, así no puede quedar a medias', async () => {
+  const falso = crearRedisFalso();
+  const store = crearStoreRedis({ entorno: {}, ...CRED, fetch: falso.fetch });
+  const meta = metaDePrueba();
+  const pasos = [
+    ['crear', () => store.crearAgenda(meta)],
+    ['reservar', () => store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' })],
+    ['borrar', () => store.borrarAgenda(meta.id)],
+  ];
+  for (const [nombre, paso] of pasos) {
+    const antes = falso.comandos.length;
+    await paso();
+    const enviados = falso.comandos.slice(antes);
+    assert.equal(enviados.length, 1, `${nombre} envió ${enviados.length} comandos`);
+    assert.equal(enviados[0][0], 'EVAL', nombre);
   }
+});
+
+test('H01: si Redis no responde al reservar, no queda el nombre tomado', async () => {
+  const falso = crearRedisFalso();
+  let cortar = false;
+  const fetch = async (url, opciones) => {
+    if (cortar) throw new Error('red caída');
+    return falso.fetch(url, opciones);
+  };
+  const store = crearStoreRedis({ entorno: {}, ...CRED, fetch });
+  const meta = metaDePrueba();
+  await store.crearAgenda(meta);
+  cortar = true;
+  await assert.rejects(store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' }));
+  cortar = false;
+  assert.deepEqual(
+    await store.reservar(meta.id, '10:17', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' }),
+    { ok: true },
+  );
 });
 
 // Contra Upstash real, solo si hay credenciales en el entorno.

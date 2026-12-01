@@ -4,9 +4,39 @@
  * (por ejemplo, que ninguno fije vencimiento).
  */
 
+import { SCRIPTS } from '../api/_lib/scripts-redis.js';
+
 export function crearRedisFalso() {
   const datos = new Map();
   const comandos = [];
+
+  // Cada script se emula con los mismos pasos que su Lua (ver scripts-redis.js).
+  // Corre sin interrupciones porque es síncrono, igual que un script en Redis.
+  const llamar = (...partes) => ejecutar(partes.map(String));
+  const EMULADOS = new Map([
+    [SCRIPTS.reservar, ([meta, reservas, grupos], [bloque, datos, clave]) => {
+      const m = llamar('GET', meta);
+      if (m == null) return ['no-existe'];
+      if (!m.includes('"estado":"activa"')) return ['cerrada'];
+      if (clave !== '') {
+        const suyo = llamar('HGET', grupos, clave);
+        if (suyo != null) return ['repetido', suyo];
+      }
+      if (llamar('HSETNX', reservas, bloque, datos) === 0) return ['tomado'];
+      if (clave !== '') llamar('HSET', grupos, clave, bloque);
+      return ['ok'];
+    }],
+    [SCRIPTS.crear, ([meta, indice], [json, id]) => {
+      if (llamar('SET', meta, json, 'NX') == null) return 0;
+      llamar('SADD', indice, id);
+      return 1;
+    }],
+    [SCRIPTS.borrar, ([meta, reservas, grupos, indice], [id]) => {
+      llamar('DEL', meta, reservas, grupos);
+      llamar('SREM', indice, id);
+      return 1;
+    }],
+  ]);
 
   function ejecutar([cmd, ...a]) {
     switch (cmd) {
@@ -57,6 +87,21 @@ export function crearRedisFalso() {
         let n = 0;
         if (h) for (const campo of a.slice(1)) if (h.delete(campo)) n++;
         return n;
+      }
+      case 'HSET': {
+        const [clave, campo, valor] = a;
+        const h = datos.get(clave) ?? new Map();
+        datos.set(clave, h);
+        const nuevo = h.has(campo) ? 0 : 1;
+        h.set(campo, valor);
+        return nuevo;
+      }
+      case 'EVAL': {
+        const [script, cuantas, ...resto] = a;
+        const emulado = EMULADOS.get(script);
+        if (!emulado) throw new Error('Script no emulado');
+        const n = Number(cuantas);
+        return emulado(resto.slice(0, n), resto.slice(n));
       }
       default:
         throw new Error(`Comando no emulado: ${cmd}`);

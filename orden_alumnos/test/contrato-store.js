@@ -162,4 +162,28 @@ export function probarContrato(nombre, crear, opciones = {}) {
       assert.deepEqual(await store.reservar(meta.id, '10:17', datos), { ok: true });
     });
   });
+
+  test(`${nombre}: H03 no se reserva en una agenda cerrada`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      await store.cambiarEstado(meta.id, 'archivada');
+      const r = await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
+      assert.deepEqual(r, { ok: false, motivo: 'cerrada' });
+      assert.deepEqual(await store.leerReservas(meta.id), {});
+    });
+  });
+
+  test(`${nombre}: H03 no se reserva en una agenda borrada ni quedan datos sueltos`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      await store.borrarAgenda(meta.id);
+      const r = await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
+      assert.deepEqual(r, { ok: false, motivo: 'no-existe' });
+      assert.deepEqual(await store.leerReservas(meta.id), {});
+    });
+  });
 }

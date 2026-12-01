@@ -8,17 +8,17 @@
  *
  * Nada vence: las agendas viven hasta que el docente las borra.
  *
- * La carrera de inscripción la resuelve HSETNX: de N intentos simultáneos
- * sobre el mismo bloque, Redis deja escribir a uno solo. No hay lectura
- * previa que pueda quedar vieja. Lo mismo para que un grupo no tome dos
- * bloques: primero se reserva su nombre con HSETNX en :grupos y, si el bloque
- * ya estaba tomado, se suelta el nombre.
+ * Cada escritura es un solo EVAL de los scripts de scripts-redis.js: Redis los
+ * ejecuta enteros, así que no hay estados a medias ni lecturas que queden viejas
+ * entre comprobar y escribir. De N reservas simultáneas al mismo bloque gana una.
  *
  * Credenciales: UPSTASH_REDIS_REST_URL/TOKEN (Upstash directo) o
  * KV_REST_API_URL/TOKEN (la integración del Marketplace de Vercel, que es lo
  * normal al conectar desde Storage). KV_REST_API_READ_ONLY_TOKEN no sirve:
  * la app escribe.
  */
+
+import { SCRIPTS } from './scripts-redis.js';
 
 const NOMBRES_URL = ['UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL'];
 const NOMBRES_TOKEN = ['UPSTASH_REDIS_REST_TOKEN', 'KV_REST_API_TOKEN'];
@@ -67,10 +67,8 @@ export function crearStoreRedis({ entorno = process.env, fetch: pedir = globalTh
 
   return {
     async crearAgenda(meta) {
-      const r = await comando('SET', K.meta(meta.id), JSON.stringify(meta), 'NX');
-      if (r !== 'OK') return false;
-      await comando('SADD', K.indice, meta.id);
-      return true;
+      const r = await comando('EVAL', SCRIPTS.crear, 2, K.meta(meta.id), K.indice, JSON.stringify(meta), meta.id);
+      return Number(r) === 1;
     },
 
     async listarAgendas() {
@@ -90,13 +88,13 @@ export function crearStoreRedis({ entorno = process.env, fetch: pedir = globalTh
     },
 
     async reservar(id, bloque, datos) {
-      const { clave } = datos;
-      if (clave && Number(await comando('HSETNX', K.grupos(id), clave, bloque)) !== 1) {
-        return { ok: false, motivo: 'repetido', bloque: await comando('HGET', K.grupos(id), clave) };
-      }
-      if (Number(await comando('HSETNX', K.reservas(id), bloque, JSON.stringify(datos))) === 1) return { ok: true };
-      if (clave) await comando('HDEL', K.grupos(id), clave);
-      return { ok: false, motivo: 'tomado' };
+      const [motivo, suyo] = await comando(
+        'EVAL', SCRIPTS.reservar, 3, K.meta(id), K.reservas(id), K.grupos(id),
+        bloque, JSON.stringify(datos), datos.clave ?? '',
+      );
+      if (motivo === 'ok') return { ok: true };
+      if (motivo === 'repetido') return { ok: false, motivo, bloque: suyo };
+      return { ok: false, motivo };
     },
 
     async liberar(id, bloque) {
@@ -119,8 +117,7 @@ export function crearStoreRedis({ entorno = process.env, fetch: pedir = globalTh
     },
 
     async borrarAgenda(id) {
-      await comando('DEL', K.meta(id), K.reservas(id), K.grupos(id));
-      await comando('SREM', K.indice, id);
+      await comando('EVAL', SCRIPTS.borrar, 4, K.meta(id), K.reservas(id), K.grupos(id), K.indice, id);
     },
   };
 }
