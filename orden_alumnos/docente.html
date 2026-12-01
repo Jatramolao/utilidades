@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panel docente · Agenda</title>
+  <title>Panel docente | Agenda</title>
   <link rel="stylesheet" href="/css/estilos.css">
   <script type="module" src="/js/docente.js"></script>
 </head>
@@ -21,40 +21,42 @@
     </section>
 
     <section id="vista-lista" hidden>
-      <div class="fila-acciones" style="justify-content: space-between; align-items: baseline;">
+      <div class="cabecera">
         <h1>Tus agendas</h1>
         <button id="salir" class="secundario" type="button">Salir</button>
       </div>
 
       <form id="form-nueva" class="tarjeta">
-        <h2 style="margin-top:0">Nueva agenda</h2>
+        <h2>Nueva agenda</h2>
         <label for="titulo">Título</label>
         <input id="titulo" name="titulo" maxlength="80" required placeholder="Presentaciones Taller II">
         <div class="campos">
           <div><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date" required></div>
           <div><label for="inicio">Desde</label><input id="inicio" name="inicio" type="time" step="60" required></div>
           <div><label for="fin">Hasta</label><input id="fin" name="fin" type="time" step="60" required></div>
-          <div><label for="cambio">Cambio entre grupos (min)</label><input id="cambio" name="cambio" type="number" min="0" max="10" step="1" value="2" required></div>
+          <div><label for="cambio">Cambio (min)</label><input id="cambio" name="cambio" type="number" min="0" max="10" step="1" value="2" required aria-describedby="ayuda-cambio"></div>
         </div>
+        <p id="ayuda-cambio" class="ayuda">Minutos entre un grupo y el siguiente, de 0 a 10.</p>
         <p id="vista-previa" class="nota" aria-live="polite"></p>
-        <ol id="previa-bloques" class="nota"></ol>
+        <ol id="previa-bloques" class="previa"></ol>
         <button type="submit">Crear agenda</button>
       </form>
 
-      <h2>Activas</h2>
+      <h2>Abiertas</h2>
       <div id="agendas-activas"></div>
       <details>
-        <summary>Archivadas (<span id="conteo-archivadas">0</span>)</summary>
+        <summary>Con inscripciones cerradas (<span id="conteo-archivadas">0</span>)</summary>
         <div id="agendas-archivadas"></div>
       </details>
     </section>
 
     <section id="vista-detalle" hidden>
-      <p><a href="#">← Todas las agendas</a></p>
+      <a class="volver" href="#">← Todas las agendas</a>
       <h1 id="detalle-titulo"></h1>
       <p id="detalle-sub" class="nota"></p>
+      <p id="detalle-cerrada" class="aviso" hidden>Inscripciones cerradas. Los alumnos ven la lista, pero no pueden reservar.</p>
 
-      <div class="fila-acciones" style="align-items:center">
+      <div class="compartir">
         <div id="qr" class="qr" role="button" tabindex="0" title="Ampliar el QR"></div>
         <div>
           <p class="nota">Link para los alumnos</p>

@@ -19,3 +19,6 @@ const FORMATO = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeri
 export function formatearFecha(iso) {
   return FORMATO.format(new Date(`${iso}T12:00:00`));
 }
+
+/** "10:00", "10:15" → "10:00 a 10:15". */
+export const rango = (inicio, fin) => `${inicio} a ${fin}`;

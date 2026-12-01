@@ -1,5 +1,5 @@
 import { pedir, sondear, leerLocal, guardarLocal, borrarLocal } from './api.js';
-import { el, vaciar, formatearFecha } from './dom.js';
+import { el, vaciar, formatearFecha, rango } from './dom.js';
 
 const $ = (selector) => document.querySelector(selector);
 const id = (location.pathname.split('/').filter(Boolean)[1] ?? '').toLowerCase();
@@ -15,26 +15,26 @@ function esMia(b) {
 }
 
 function filaBloque(b, cerrada) {
-  const hora = el('span', { class: 'hora' }, `${b.inicio}–${b.fin}`);
+  const hora = el('span', { class: 'hora' }, el('strong', {}, b.inicio), el('small', {}, `a ${b.fin}`));
   if (b.grupo) {
     const mia = esMia(b);
     return el('li', { class: mia ? 'bloque tomado mio' : 'bloque tomado' },
       hora,
-      el('span', { class: 'grupo' }, b.grupo, mia ? el('small', {}, 'Tu grupo') : null),
+      el('span', { class: 'grupo' }, b.grupo, mia ? el('small', { class: 'etiqueta-mia' }, 'Tu grupo') : null),
     );
   }
   return el('li', { class: 'bloque libre' },
     hora,
     cerrada
       ? el('span', { class: 'grupo nota' }, 'Libre')
-      : el('span', { class: 'grupo' }, el('button', { type: 'button', onclick: () => abrir(b) }, 'Reservar')),
+      : el('span', { class: 'grupo' }, el('button', { class: 'chico', type: 'button', onclick: () => abrir(b) }, 'Reservar')),
   );
 }
 
 function pintar() {
-  document.title = `${agenda.titulo} · Agenda`;
+  document.title = `${agenda.titulo} | Agenda`;
   $('#titulo').textContent = agenda.titulo;
-  $('#subtitulo').textContent = `${formatearFecha(agenda.fecha)} · bloques de 15 minutos`;
+  $('#subtitulo').textContent = `${formatearFecha(agenda.fecha)}. Cada grupo tiene 15 minutos.`;
   const cerrada = agenda.estado !== 'activa';
   $('#aviso-cerrada').hidden = !cerrada;
   const lista = $('#bloques');
@@ -83,7 +83,7 @@ const form = $('#form-reserva');
 
 function abrir(b) {
   elegido = b;
-  $('#dialogo-hora').textContent = `${b.inicio}–${b.fin}`;
+  $('#dialogo-hora').textContent = rango(b.inicio, b.fin);
   $('#error-reserva').textContent = '';
   $('#aviso-tomado').hidden = true;
   $('#confirmacion').hidden = true;
@@ -105,7 +105,7 @@ form.addEventListener('submit', async (evento) => {
       ultimaPeticion++; // una carga en vuelo anterior a la reserva ya es vieja
       form.reset();
       dialogo.close();
-      $('#confirmacion').textContent = `Listo: "${r.datos.grupo}" quedó en el bloque ${r.datos.bloque}–${r.datos.fin}.`;
+      $('#confirmacion').textContent = `Listo: “${r.datos.grupo}” quedó en el bloque de ${rango(r.datos.bloque, r.datos.fin)}.`;
       $('#confirmacion').hidden = false;
     } else if (r.datos?.codigo === 'tomado' || r.datos?.codigo === 'cerrada') {
       // El formulario no se borra: lo escrito sirve para el próximo bloque.

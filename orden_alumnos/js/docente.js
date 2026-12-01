@@ -1,5 +1,5 @@
 import { pedir, sondear, leerClave, guardarClave, borrarClave } from './api.js';
-import { el, vaciar, formatearFecha } from './dom.js';
+import { el, vaciar, formatearFecha, rango } from './dom.js';
 import { cortarBloques, finDeBloque, CAMBIO_DEFECTO } from './bloques.js';
 import { comoSvg } from './qr.js';
 
@@ -85,7 +85,7 @@ $('#salir').addEventListener('click', () => {
 function tarjetaAgenda(a) {
   return el('a', { class: 'tarjeta', href: `#${a.id}` },
     el('strong', {}, a.titulo),
-    el('span', {}, `${formatearFecha(a.fecha)} · ${a.inicio}–${a.fin}`),
+    el('span', {}, `${formatearFecha(a.fecha)}, de ${rango(a.inicio, a.fin)}`),
     el('span', {}, `${a.tomados} de ${a.total} bloques tomados`),
   );
 }
@@ -125,9 +125,9 @@ function vistaPrevia() {
     return;
   }
   texto.textContent =
-    `${corte.bloques.length} bloques · el último termina a las ${corte.terminaUltimo}` +
-    (corte.sobra ? ` (sobran ${corte.sobra} min antes de las ${datos.fin})` : '');
-  lista.append(...corte.bloques.map((h) => el('li', {}, `${h}–${finDeBloque(h)}`)));
+    `${corte.bloques.length} bloques. El último termina a las ${corte.terminaUltimo}` +
+    (corte.sobra ? ` (sobran ${corte.sobra} min antes de las ${datos.fin}).` : '.');
+  lista.append(...corte.bloques.map((h) => el('li', {}, rango(h, finDeBloque(h)))));
 }
 
 formNueva.addEventListener('input', vistaPrevia);
@@ -152,28 +152,30 @@ formNueva.addEventListener('submit', async (evento) => {
 
 // --- Detalle --------------------------------------------------------------
 
+const celdaHora = (b) => el('span', { class: 'hora' }, el('strong', {}, b.inicio), el('small', {}, `a ${b.fin}`));
+
 function filaBloque(b) {
   if (!b.grupo) {
     return el('li', { class: 'bloque libre' },
-      el('span', { class: 'hora' }, `${b.inicio}–${b.fin}`),
+      celdaHora(b),
       el('span', { class: 'grupo nota' }, 'Libre'),
     );
   }
   return el('li', { class: 'bloque tomado' },
-    el('span', { class: 'hora' }, `${b.inicio}–${b.fin}`),
+    celdaHora(b),
     el('span', { class: 'grupo' }, el('strong', {}, b.grupo), el('small', {}, b.integrantes ?? '')),
-    el('button', { class: 'secundario', type: 'button', onclick: () => liberar(b) }, 'Liberar'),
+    el('button', { class: 'secundario chico', type: 'button', onclick: () => liberar(b) }, 'Liberar'),
   );
 }
 
 function pintarDetalle() {
   const a = agenda;
-  document.title = `${a.titulo} · Panel docente`;
+  document.title = `${a.titulo} | Panel docente`;
   $('#detalle-titulo').textContent = a.titulo;
   $('#detalle-sub').textContent =
-    `${formatearFecha(a.fecha)} · ${a.inicio}–${a.fin} · ${a.cambio} min de cambio` +
-    (a.estado === 'archivada' ? ' · Archivada: inscripciones cerradas' : '');
-  $('#archivar').textContent = a.estado === 'activa' ? 'Archivar (cerrar inscripciones)' : 'Reactivar inscripciones';
+    `${formatearFecha(a.fecha)}, de ${rango(a.inicio, a.fin)}. ${a.cambio} min de cambio entre grupos.`;
+  $('#detalle-cerrada').hidden = a.estado === 'activa';
+  $('#archivar').textContent = a.estado === 'activa' ? 'Cerrar inscripciones' : 'Reabrir inscripciones';
   const lista = $('#detalle-bloques');
   vaciar(lista);
   lista.append(...a.bloques.map(filaBloque));
@@ -195,16 +197,16 @@ async function cargarDetalle(id) {
 }
 
 async function liberar(b) {
-  if (!confirm(`¿Liberar el bloque ${b.inicio}–${b.fin} de "${b.grupo}"?`)) return;
+  if (!confirm(`¿Liberar el bloque de ${rango(b.inicio, b.fin)} de "${b.grupo}"?`)) return;
   const id = agenda.id;
   const r = await accion(() => api('DELETE', `agendas/${id}/reservas/${b.inicio.replace(':', '')}`), $('#aviso-detalle'));
   if (r) await cargarDetalle(id);
 }
 
 function textoLista(a) {
-  const lineas = [`${a.titulo} — ${formatearFecha(a.fecha)}`, ''];
+  const lineas = [a.titulo, formatearFecha(a.fecha), ''];
   for (const b of a.bloques) {
-    lineas.push(b.grupo ? `${b.inicio}–${b.fin} · ${b.grupo} · ${b.integrantes ?? ''}` : `${b.inicio}–${b.fin} · (libre)`);
+    lineas.push(b.grupo ? `${rango(b.inicio, b.fin)}: ${b.grupo} (${b.integrantes ?? ''})` : `${rango(b.inicio, b.fin)}: libre`);
   }
   return lineas.join('\n');
 }
@@ -270,6 +272,7 @@ function enrutar() {
     avisar($('#aviso-detalle'), '');
     $('#detalle-titulo').textContent = '';
     $('#detalle-sub').textContent = '';
+    $('#detalle-cerrada').hidden = true;
     vaciar($('#detalle-bloques'));
     $('#qr').classList.remove('qr-grande');
     if (!ID_VALIDO.test(id)) {
@@ -285,7 +288,7 @@ function enrutar() {
     detener = sondear(() => cargarDetalle(id), 3000);
   } else {
     mostrar('lista');
-    document.title = 'Panel docente · Agenda';
+    document.title = 'Panel docente | Agenda';
     vistaPrevia();
     detener = sondear(cargarLista, 10000);
   }
