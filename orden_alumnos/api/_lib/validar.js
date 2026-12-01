@@ -63,3 +63,13 @@ export function validarReserva(cuerpo) {
 
   return { reserva: { bloque: cuerpo.bloque, grupo: grupo.valor, integrantes: integrantes.valor } };
 }
+
+/**
+ * Clave con la que se compara el nombre de un grupo dentro de una agenda:
+ * "Los Pumás", "los  pumas" y "LOS-PUMAS" son el mismo grupo.
+ */
+export function claveGrupo(nombre) {
+  const base = String(nombre).trim().toLowerCase();
+  const clave = base.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]/gu, '');
+  return clave || base;
+}

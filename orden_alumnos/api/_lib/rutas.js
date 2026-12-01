@@ -7,11 +7,11 @@
  *   GET    /agendas/<id>                 público  bloques con grupo (docente: + integrantes)
  *   PATCH  /agendas/<id>                 docente  {estado: activa|archivada}
  *   DELETE /agendas/<id>                 docente  borra agenda y reservas
- *   POST   /agendas/<id>/reservas        público  {bloque, grupo, integrantes}
+ *   POST   /agendas/<id>/reservas        público  {bloque, grupo, integrantes}; un bloque por grupo
  *   DELETE /agendas/<id>/reservas/<HHMM> docente  libera un bloque
  */
 
-import { validarNuevaAgenda, validarReserva } from './validar.js';
+import { validarNuevaAgenda, validarReserva, claveGrupo } from './validar.js';
 import { generarId, esIdValido } from './ids.js';
 import { esDocente } from './auth.js';
 import { finDeBloque } from '../../js/bloques.js';
@@ -100,8 +100,17 @@ async function reservar(store, id, cuerpo) {
   if (!meta.bloques.includes(reserva.bloque)) return fallo(400, 'Ese bloque no existe en esta agenda');
 
   const { bloque, grupo, integrantes } = reserva;
-  const gano = await store.reservar(id, bloque, { grupo, integrantes, creada: new Date().toISOString() });
-  if (!gano) return fallo(409, 'Otro grupo tomó ese bloque recién, elige otro', 'tomado');
+  const datos = { grupo, integrantes, creada: new Date().toISOString(), clave: claveGrupo(grupo) };
+  const r = await store.reservar(id, bloque, datos);
+  if (r.motivo === 'repetido') {
+    return fallo(
+      409,
+      `Ya hay un bloque reservado a nombre de “${grupo}” (${r.bloque} a ${finDeBloque(r.bloque)}). ` +
+        'Si necesitan cambiarlo, hablen con su docente.',
+      'repetido',
+    );
+  }
+  if (!r.ok) return fallo(409, 'Otro grupo tomó ese bloque recién, elige otro', 'tomado');
   return ok(201, { bloque, fin: finDeBloque(bloque), grupo });
 }
 

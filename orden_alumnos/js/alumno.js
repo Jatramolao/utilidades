@@ -14,7 +14,7 @@ function esMia(b) {
   return Boolean(mia && b.grupo && mia.bloque === b.inicio && mia.grupo === b.grupo);
 }
 
-function filaBloque(b, cerrada) {
+function filaBloque(b, sinReservar) {
   const hora = el('span', { class: 'hora' }, el('strong', {}, b.inicio), el('small', {}, `a ${b.fin}`));
   if (b.grupo) {
     const mia = esMia(b);
@@ -25,7 +25,7 @@ function filaBloque(b, cerrada) {
   }
   return el('li', { class: 'bloque libre' },
     hora,
-    cerrada
+    sinReservar
       ? el('span', { class: 'grupo nota' }, 'Libre')
       : el('span', { class: 'grupo' }, el('button', { class: 'chico', type: 'button', onclick: () => abrir(b) }, 'Reservar')),
   );
@@ -37,9 +37,18 @@ function pintar() {
   $('#subtitulo').textContent = `${formatearFecha(agenda.fecha)}. Cada grupo tiene 15 minutos.`;
   const cerrada = agenda.estado !== 'activa';
   $('#aviso-cerrada').hidden = !cerrada;
+  // Un bloque por grupo: este celular ya reservó, así que no ofrece más bloques.
+  const mia = leerLocal(CLAVE_MIA);
+  const bloqueMio = mia && agenda.bloques.find((b) => b.inicio === mia.bloque);
+  $('#aviso-ya').hidden = !bloqueMio || !$('#confirmacion').hidden;
+  if (bloqueMio) {
+    $('#aviso-ya').textContent =
+      `Tu grupo, “${mia.grupo}”, ya tiene el bloque de ${rango(bloqueMio.inicio, bloqueMio.fin)}. ` +
+      'Si necesitan cambiarlo, hablen con su docente.';
+  }
   const lista = $('#bloques');
   vaciar(lista);
-  lista.append(...agenda.bloques.map((b) => filaBloque(b, cerrada)));
+  lista.append(...agenda.bloques.map((b) => filaBloque(b, cerrada || Boolean(bloqueMio))));
 }
 
 let ultimaPeticion = 0;
@@ -71,7 +80,10 @@ async function cargar() {
   const mia = leerLocal(CLAVE_MIA);
   if (mia) {
     const bloque = agenda.bloques.find((b) => b.inicio === mia.bloque);
-    if (!bloque || !bloque.grupo || bloque.grupo !== mia.grupo) borrarLocal(CLAVE_MIA);
+    if (!bloque || !bloque.grupo || bloque.grupo !== mia.grupo) {
+      borrarLocal(CLAVE_MIA);
+      $('#confirmacion').hidden = true;
+    }
   }
   pintar();
 }
@@ -107,7 +119,7 @@ form.addEventListener('submit', async (evento) => {
       dialogo.close();
       $('#confirmacion').textContent = `Listo: “${r.datos.grupo}” quedó en el bloque de ${rango(r.datos.bloque, r.datos.fin)}.`;
       $('#confirmacion').hidden = false;
-    } else if (r.datos?.codigo === 'tomado' || r.datos?.codigo === 'cerrada') {
+    } else if (['tomado', 'cerrada', 'repetido'].includes(r.datos?.codigo)) {
       // El formulario no se borra: lo escrito sirve para el próximo bloque.
       dialogo.close();
       $('#aviso-tomado').textContent = r.datos.error;

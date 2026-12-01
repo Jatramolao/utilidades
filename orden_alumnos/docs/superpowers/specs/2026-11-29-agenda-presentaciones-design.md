@@ -20,13 +20,14 @@ mismo bloque**, aunque se inscriban al mismo tiempo.
 | Varias agendas | El docente mantiene **varias agendas a la vez**, cada una con su link independiente. |
 | Cuentas | Ninguna para alumnos. El docente entra con **una contraseña** (variable de entorno). |
 | Cambio entre grupos | **2 minutos por defecto** entre un bloque y el siguiente, ajustable de 0 a 10 al crear la agenda. |
+| Un bloque por grupo | El servidor rechaza un nombre de grupo que ya tiene bloque en la agenda (sin distinguir mayúsculas, tildes, espacios ni signos), y el celular que ya reservó no ofrece más bloques. Se puede esquivar cambiando el nombre desde otro celular: el docente lo ve y libera. (Ajuste 2026-12-01) |
 
 ## Fuera de alcance (YAGNI)
 
 - Varias jornadas dentro de una misma agenda: se crea una agenda por jornada.
 - Duración de bloque distinta de 15 minutos. Pausas largas (recreo) a mitad de
   jornada: se crean dos agendas.
-- Impedir que un mismo grupo tome dos bloques: el docente lo ve y libera uno.
+- Impedir de forma absoluta que un grupo tome dos bloques (con otro nombre y otro celular): requeriría cuentas o códigos por grupo.
 - Que el alumno cambie o cancele su propia reserva.
 - Notificaciones, correos, exportar a planilla (sí hay "copiar lista" como texto).
 - Tiempo real por WebSocket: se usa sondeo.
@@ -106,7 +107,8 @@ Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
 |---|---|---|
 | `agenda:indice` | SET | ids de todas las agendas |
 | `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, cambio, bloques: ["10:00", "10:17", …], estado: "activa"\|"archivada", creada}` |
-| `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada}` |
+| `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada, clave}` |
+| `agenda:<id>:grupos` | HASH | campo = clave normalizada del grupo, valor = bloque. Se toma con `HSETNX` antes que el bloque y se suelta si el bloque ya estaba tomado o al liberar. |
 
 - `id`: 6 caracteres aleatorios de un alfabeto sin ambiguos (sin `0 O 1 l I`).
   Se reintenta si choca.

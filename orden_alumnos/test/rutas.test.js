@@ -172,3 +172,32 @@ test('métodos no previstos dan 405', async () => {
   assert.equal((await pedir('PUT', 'agendas', { con: CLAVE })).estado, 405);
   assert.equal((await pedir('GET', `agendas/${id}/reservas`)).estado, 405);
 });
+
+test('un grupo no puede reservar un segundo bloque, aunque escriba distinto su nombre', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  assert.equal((await reservar(pedir, id, '10:00', 'Los Pumas')).estado, 201);
+  const r = await reservar(pedir, id, '10:17', '  los PUMÁS ');
+  assert.equal(r.estado, 409);
+  assert.equal(r.cuerpo.codigo, 'repetido');
+  assert.match(r.cuerpo.error, /10:00 a 10:15/);
+  assert.equal((await reservar(pedir, id, '10:17', 'Los Leones')).estado, 201);
+});
+
+test('si el docente libera el bloque, el grupo puede reservar otro', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  await reservar(pedir, id, '10:00', 'Los Pumas');
+  await pedir('DELETE', `agendas/${id}/reservas/1000`, { con: CLAVE });
+  assert.equal((await reservar(pedir, id, '10:17', 'Los Pumas')).estado, 201);
+});
+
+test('la clave interna del grupo no se expone en la API', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  await reservar(pedir, id, '10:00', 'Los Pumas');
+  const publica = await pedir('GET', `agendas/${id}`);
+  const docente = await pedir('GET', `agendas/${id}`, { con: CLAVE });
+  assert.ok(!JSON.stringify(publica.cuerpo).includes('lospumas'));
+  assert.ok(!JSON.stringify(docente.cuerpo).includes('lospumas'));
+});

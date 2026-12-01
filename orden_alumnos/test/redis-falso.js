@@ -47,6 +47,7 @@ export function crearRedisFalso() {
         h.set(campo, valor);
         return 1;
       }
+      case 'HGET': return datos.get(a[0])?.get(a[1]) ?? null;
       case 'HGETALL': {
         const h = datos.get(a[0]);
         return h ? [...h].flat() : [];

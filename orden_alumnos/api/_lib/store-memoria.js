@@ -7,10 +7,15 @@
 export function crearStoreMemoria() {
   const metas = new Map();
   const reservas = new Map();
+  const grupos = new Map(); // id → (clave del grupo → bloque)
   const copia = (x) => structuredClone(x);
   const deAgenda = (id) => {
     if (!reservas.has(id)) reservas.set(id, new Map());
     return reservas.get(id);
+  };
+  const gruposDe = (id) => {
+    if (!grupos.has(id)) grupos.set(id, new Map());
+    return grupos.get(id);
   };
 
   return {
@@ -30,12 +35,19 @@ export function crearStoreMemoria() {
     },
     async reservar(id, bloque, datos) {
       const r = deAgenda(id);
-      if (r.has(bloque)) return false;
+      const g = gruposDe(id);
+      if (datos.clave && g.has(datos.clave)) return { ok: false, motivo: 'repetido', bloque: g.get(datos.clave) };
+      if (r.has(bloque)) return { ok: false, motivo: 'tomado' };
       r.set(bloque, copia(datos));
-      return true;
+      if (datos.clave) g.set(datos.clave, bloque);
+      return { ok: true };
     },
     async liberar(id, bloque) {
-      return reservas.get(id)?.delete(bloque) ?? false;
+      const datos = reservas.get(id)?.get(bloque);
+      if (!datos) return false;
+      reservas.get(id).delete(bloque);
+      if (datos.clave && grupos.get(id)?.get(datos.clave) === bloque) grupos.get(id).delete(datos.clave);
+      return true;
     },
     async cambiarEstado(id, estado) {
       const meta = metas.get(id);
@@ -46,6 +58,7 @@ export function crearStoreMemoria() {
     async borrarAgenda(id) {
       metas.delete(id);
       reservas.delete(id);
+      grupos.delete(id);
     },
   };
 }

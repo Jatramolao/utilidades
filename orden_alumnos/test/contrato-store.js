@@ -66,7 +66,8 @@ export function probarContrato(nombre, crear, opciones = {}) {
         store.reservar(meta.id, '10:00', { grupo: `G${i}`, integrantes: 'x', creada: 'ahora' }),
       );
       const resultados = await Promise.all(intentos);
-      assert.equal(resultados.filter(Boolean).length, 1);
+      assert.equal(resultados.filter((r) => r.ok).length, 1);
+      assert.ok(resultados.filter((r) => !r.ok).every((r) => r.motivo === 'tomado'));
       assert.equal(Object.keys(await store.leerReservas(meta.id)).length, 1);
       await store.borrarAgenda(meta.id);
     });
@@ -81,7 +82,7 @@ export function probarContrato(nombre, crear, opciones = {}) {
       await store.crearAgenda(b);
       await store.reservar(a.id, '10:00', { grupo: 'A', integrantes: 'x', creada: 'ahora' });
       assert.deepEqual(await store.leerReservas(b.id), {});
-      assert.equal(await store.reservar(b.id, '10:00', { grupo: 'B', integrantes: 'y', creada: 'ahora' }), true);
+      assert.equal((await store.reservar(b.id, '10:00', { grupo: 'B', integrantes: 'y', creada: 'ahora' })).ok, true);
       await store.borrarAgenda(a.id);
       await store.borrarAgenda(b.id);
     });
@@ -108,6 +109,57 @@ export function probarContrato(nombre, crear, opciones = {}) {
     assert.equal(await store.leerAgenda(meta.id), null);
     assert.deepEqual(await store.leerReservas(meta.id), {});
     assert.ok(!(await store.listarAgendas()).some((x) => x.id === meta.id));
+    });
+  });
+
+  test(`${nombre}: un mismo grupo no toma dos bloques`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      const datos = { grupo: 'Los Pumas', integrantes: 'x', creada: 'ahora', clave: 'lospumas' };
+      assert.deepEqual(await store.reservar(meta.id, '10:00', datos), { ok: true });
+      assert.deepEqual(
+        await store.reservar(meta.id, '10:17', { ...datos, grupo: 'LOS PUMAS' }),
+        { ok: false, motivo: 'repetido', bloque: '10:00' },
+      );
+      assert.deepEqual(Object.keys(await store.leerReservas(meta.id)), ['10:00']);
+    });
+  });
+
+  test(`${nombre}: el mismo grupo en dos bloques a la vez, gana uno`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      const datos = { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' };
+      const r = await Promise.all([store.reservar(meta.id, '10:00', datos), store.reservar(meta.id, '10:17', datos)]);
+      assert.equal(r.filter((x) => x.ok).length, 1);
+      assert.equal(Object.keys(await store.leerReservas(meta.id)).length, 1);
+    });
+  });
+
+  test(`${nombre}: si el bloque estaba tomado, el nombre no queda gastado`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      await store.reservar(meta.id, '10:00', { grupo: 'A', integrantes: 'x', creada: 'ahora', clave: 'a' });
+      const b = { grupo: 'B', integrantes: 'y', creada: 'ahora', clave: 'b' };
+      assert.deepEqual(await store.reservar(meta.id, '10:00', b), { ok: false, motivo: 'tomado' });
+      assert.deepEqual(await store.reservar(meta.id, '10:17', b), { ok: true });
+    });
+  });
+
+  test(`${nombre}: liberar un bloque libera también el nombre del grupo`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      const datos = { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' };
+      await store.reservar(meta.id, '10:00', datos);
+      assert.equal(await store.liberar(meta.id, '10:00'), true);
+      assert.deepEqual(await store.reservar(meta.id, '10:17', datos), { ok: true });
     });
   });
 }

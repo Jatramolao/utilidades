@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validarNuevaAgenda, validarReserva } from '../api/_lib/validar.js';
+import { validarNuevaAgenda, validarReserva, claveGrupo } from '../api/_lib/validar.js';
 
 const BUENA = { titulo: '  Taller   II ', fecha: '2026-12-03', inicio: '10:00', fin: '12:00', cambio: 2 };
 
@@ -46,4 +46,12 @@ test('rechaza valores que no son texto (arreglos de un elemento)', () => {
   assert.ok(validarNuevaAgenda({ ...BUENA, fecha: ['2026-12-03'] }).error);
   assert.ok(validarNuevaAgenda({ ...BUENA, inicio: ['10:00'] }).error);
   assert.ok(validarReserva({ bloque: ['10:17'], grupo: 'G', integrantes: 'Ana' }).error);
+});
+
+test('el nombre del grupo se compara sin mayúsculas, tildes, espacios ni signos', () => {
+  for (const nombre of ['Los Pumas', '  los   pumás ', 'LOS-PUMAS', 'Los Pumas!']) {
+    assert.equal(claveGrupo(nombre), 'lospumas', nombre);
+  }
+  assert.notEqual(claveGrupo('Grupo 1'), claveGrupo('Grupo 2'));
+  assert.equal(claveGrupo('¡¡!!'), '¡¡!!', 'si no hay letras ni números, se usa el texto tal cual');
 });
