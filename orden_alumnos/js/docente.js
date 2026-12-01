@@ -104,9 +104,31 @@ async function cargarLista() {
   pintarAgendas($('#agendas-activas'), activas, 'Aún no tienes agendas activas. Crea la primera arriba.');
   pintarAgendas($('#agendas-archivadas'), archivadas, 'Ninguna archivada.');
   $('#conteo-archivadas').textContent = archivadas.length;
+  // La primera vez, sin agendas, el formulario aparece abierto: es lo único que hay que hacer.
+  if (r.datos.agendas.length === 0 && !formularioAbiertoSolo) {
+    formularioAbiertoSolo = true;
+    mostrarFormulario(true);
+  }
 }
 
 const formNueva = $('#form-nueva');
+let formularioAbiertoSolo = false;
+
+function mostrarFormulario(abierto) {
+  formNueva.hidden = !abierto;
+  $('#abrir-nueva').hidden = abierto;
+  if (!abierto) {
+    formNueva.reset();
+    formNueva.cambio.value = CAMBIO_DEFECTO;
+    vistaPrevia();
+  }
+}
+
+$('#abrir-nueva').addEventListener('click', () => {
+  mostrarFormulario(true);
+  formNueva.titulo.focus();
+});
+$('#cancelar-nueva').addEventListener('click', () => mostrarFormulario(false));
 
 function vistaPrevia() {
   const datos = Object.fromEntries(new FormData(formNueva));
@@ -140,9 +162,7 @@ formNueva.addEventListener('submit', async (evento) => {
   try {
     const r = await accion(() => api('POST', 'agendas', { ...datos, cambio: Number(datos.cambio) }), $('#vista-previa'));
     if (r) {
-      formNueva.reset();
-      formNueva.cambio.value = CAMBIO_DEFECTO;
-      vistaPrevia();
+      mostrarFormulario(false);
       location.hash = r.datos.id;
     }
   } finally {

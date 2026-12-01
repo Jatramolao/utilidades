@@ -105,7 +105,15 @@ input {
 input:hover { border-color: var(--suave); }
 input:focus-visible { outline-offset: 0; border-color: var(--acento); }
 input::placeholder { color: var(--suave); opacity: .8; }
-.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.campo-ancho { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .campos { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+  .campo-ancho { grid-column: auto; }
+}
+/* El botón que envía un formulario nunca queda pegado al último campo. */
+form > button[type="submit"] { margin-top: 16px; }
+.error:empty { display: none; }
 .ayuda { font-size: .9rem; color: var(--suave); margin: 6px 0 0; }
 
 .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
@@ -165,6 +173,12 @@ details[open] summary { margin-bottom: 8px; }
   margin-bottom: 8px;
   min-height: 60px;
 }
+/* Fila con acción (Liberar): en teléfono la acción baja bajo el nombre para que el texto respire. */
+.bloque:has(> button) { display: grid; grid-template-columns: 4.5rem 1fr auto; }
+@media (max-width: 520px) {
+  .bloque:has(> button) { grid-template-columns: 4.5rem 1fr; row-gap: 8px; }
+  .bloque:has(> button) > button { grid-column: 2; justify-self: start; }
+}
 .bloque.libre { background: var(--acento-suave); }
 .bloque.tomado { background: var(--superficie); border-color: var(--borde); }
 .bloque.mio { border: 2px solid var(--acento); }
@@ -176,6 +190,13 @@ details[open] summary { margin-bottom: 8px; }
 .grupo small.etiqueta-mia { color: var(--acento); font-weight: 600; }
 
 .fila-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+/* Borrar queda aparte de las acciones de uso diario. */
+.acciones-agenda #borrar { margin-left: auto; }
+@media (max-width: 520px) {
+  .acciones-agenda { flex-direction: column; align-items: stretch; }
+  .acciones-agenda #borrar { margin: 16px 0 0; }
+}
+#abrir-nueva { margin-bottom: 16px; }
 .compartir { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0; }
 .compartir a { overflow-wrap: anywhere; }
 
@@ -198,6 +219,10 @@ dialog {
   padding: 24px;
 }
 dialog h2 { margin-top: 0; }
+/* En teléfono el formulario se abre arriba, para que el teclado no lo tape. */
+@media (max-width: 520px) {
+  dialog { margin: 16px auto auto; padding: 20px; }
+}
 dialog::backdrop { background: rgb(10 14 12 / .5); }
 
 @media (prefers-reduced-motion: reduce) {
