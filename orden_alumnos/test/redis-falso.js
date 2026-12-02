@@ -20,7 +20,7 @@ export function crearRedisFalso() {
       if (!m.includes('"estado":"activa"')) return ['cerrada'];
       if (clave !== '') {
         const suyo = llamar('HGET', grupos, clave);
-        if (suyo != null) return ['repetido', suyo];
+        if (suyo != null && llamar('HEXISTS', reservas, suyo) === 1) return ['repetido', suyo];
       }
       if (llamar('HSETNX', reservas, bloque, datos) === 0) return ['tomado'];
       if (clave !== '') llamar('HSET', grupos, clave, bloque);
@@ -92,6 +92,7 @@ export function crearRedisFalso() {
         return 1;
       }
       case 'HGET': return datos.get(a[0])?.get(a[1]) ?? null;
+      case 'HEXISTS': return datos.get(a[0])?.has(a[1]) ? 1 : 0;
       case 'HGETALL': {
         const h = datos.get(a[0]);
         return h ? [...h].flat() : [];

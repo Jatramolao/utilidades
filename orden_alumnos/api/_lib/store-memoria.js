@@ -39,7 +39,7 @@ export function crearStoreMemoria() {
       if (meta.estado !== 'activa') return { ok: false, motivo: 'cerrada' };
       const r = deAgenda(id);
       const g = gruposDe(id);
-      if (datos.clave && g.has(datos.clave)) return { ok: false, motivo: 'repetido', bloque: g.get(datos.clave) };
+      if (datos.clave && g.has(datos.clave) && r.has(g.get(datos.clave))) return { ok: false, motivo: 'repetido', bloque: g.get(datos.clave) };
       if (r.has(bloque)) return { ok: false, motivo: 'tomado' };
       r.set(bloque, copia(datos));
       if (datos.clave) g.set(datos.clave, bloque);

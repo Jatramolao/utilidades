@@ -108,7 +108,7 @@ Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
 | `agenda:indice` | SET | ids de todas las agendas |
 | `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, cambio, bloques: ["10:00", "10:17", …], estado: "activa"\|"archivada", creada}` |
 | `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada, clave}` |
-| `agenda:<id>:grupos` | HASH | campo = clave normalizada del grupo, valor = bloque. Lo escribe el script `reservar` en el mismo paso que la reserva, solo si el bloque quedó tomado; lo borra el script `liberar`. |
+| `agenda:<id>:grupos` | HASH | campo = clave normalizada del grupo, valor = bloque. Lo escribe el script `reservar` en el mismo paso que la reserva, solo si el bloque quedó tomado; lo borra el script `liberar`. Una entrada que apunta a un bloque sin reserva (datos de antes de la ronda 2) se ignora y se sobrescribe. |
 
 - `id`: 6 caracteres aleatorios de un alfabeto sin ambiguos (sin `0 O 1 l I`).
   Se reintenta si choca.

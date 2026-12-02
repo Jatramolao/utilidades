@@ -27,3 +27,8 @@ test('rechaza un cuerpo que declara más del máximo', async () => {
 test('rechaza un cuerpo que supera el máximo aunque no lo declare', async () => {
   await assert.rejects(leerCuerpo(peticion(['x'.repeat(MAX_CUERPO + 1)])), CuerpoGrande);
 });
+
+test('un req.body que lanza al leerse (JSON inválido en Vercel) da null', async () => {
+  const req = { headers: {}, get body() { throw new SyntaxError('bad'); } };
+  assert.equal(await leerCuerpo(req), null);
+});

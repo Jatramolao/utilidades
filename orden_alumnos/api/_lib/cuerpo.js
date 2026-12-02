@@ -16,10 +16,12 @@ export class CuerpoGrande extends Error {
 export async function leerCuerpo(req, max = MAX_CUERPO) {
   const declarado = Number(req.headers?.['content-length'] ?? 0);
   if (declarado > max) throw new CuerpoGrande();
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') {
-    if (Buffer.byteLength(req.body) > max) throw new CuerpoGrande();
-    try { return JSON.parse(req.body); } catch { return null; }
+  let body;
+  try { body = req.body; } catch { return null; }
+  if (body && typeof body === 'object') return body;
+  if (typeof body === 'string') {
+    if (Buffer.byteLength(body) > max) throw new CuerpoGrande();
+    try { return JSON.parse(body); } catch { return null; }
   }
   const trozos = [];
   let total = 0;

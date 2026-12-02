@@ -70,7 +70,7 @@ test('H01/H04: cada escritura es un solo EVAL, así no puede quedar a medias', a
   }
 });
 
-test('H01: si Redis no responde al reservar, no queda el nombre tomado', async () => {
+test('si Redis no responde al reservar, se puede reintentar sin quedar bloqueado', async () => {
   const falso = crearRedisFalso();
   let cortar = false;
   const fetch = async (url, opciones) => {
@@ -96,4 +96,15 @@ const hayRedis = process.env.REDIS_PRUEBAS === '1' && (() => {
 })();
 probarContrato('redis real', () => crearStoreRedis(), {
   skip: hayRedis ? false : 'Redis real desactivado: define REDIS_PRUEBAS=1 y credenciales de una base de pruebas',
+});
+
+test('un nombre de grupo huérfano (sin reserva en su bloque) se ignora y se sobrescribe', async () => {
+  const falso = crearRedisFalso();
+  const store = crearStoreRedis({ entorno: {}, ...CRED, fetch: falso.fetch });
+  const meta = metaDePrueba();
+  await store.crearAgenda(meta);
+  await falso.fetch('x', { body: JSON.stringify(['HSET', `agenda:${meta.id}:grupos`, 'g', '10:00']) });
+  const datos = { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' };
+  assert.deepEqual(await store.reservar(meta.id, '10:17', datos), { ok: true });
+  assert.deepEqual(await store.reservar(meta.id, '10:00', datos), { ok: false, motivo: 'repetido', bloque: '10:17' });
 });

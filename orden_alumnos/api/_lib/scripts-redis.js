@@ -19,7 +19,8 @@ if not meta then return {'no-existe'} end
 if not string.find(meta, '"estado":"activa"', 1, true) then return {'cerrada'} end
 if ARGV[3] ~= '' then
   local suyo = redis.call('HGET', KEYS[3], ARGV[3])
-  if suyo then return {'repetido', suyo} end
+  -- un nombre que apunta a un bloque sin reserva (datos de antes de la ronda 2) no cuenta: el HSET de abajo lo pisa
+  if suyo and redis.call('HEXISTS', KEYS[2], suyo) == 1 then return {'repetido', suyo} end
 end
 if redis.call('HSETNX', KEYS[2], ARGV[1], ARGV[2]) == 0 then return {'tomado'} end
 if ARGV[3] ~= '' then redis.call('HSET', KEYS[3], ARGV[3], ARGV[1]) end

@@ -6,6 +6,9 @@ on:
   pull_request:
     paths: ['orden_alumnos/**', '.github/workflows/orden-alumnos.yml']
 
+permissions:
+  contents: read
+
 jobs:
   pruebas:
     runs-on: ubuntu-latest
