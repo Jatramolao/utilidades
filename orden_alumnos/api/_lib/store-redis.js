@@ -97,15 +97,8 @@ export function crearStoreRedis({ entorno = process.env, fetch: pedir = globalTh
       return { ok: false, motivo };
     },
 
-    async liberar(id, bloque) {
-      const crudo = await comando('HGET', K.reservas(id), bloque);
-      if (!crudo) return false;
-      const liberado = Number(await comando('HDEL', K.reservas(id), bloque)) === 1;
-      const { clave } = JSON.parse(crudo);
-      if (liberado && clave && (await comando('HGET', K.grupos(id), clave)) === bloque) {
-        await comando('HDEL', K.grupos(id), clave);
-      }
-      return liberado;
+    async liberar(id, bloque, clave) {
+      return comando('EVAL', SCRIPTS.liberar, 2, K.reservas(id), K.grupos(id), bloque, clave ?? '');
     },
 
     async cambiarEstado(id, estado) {

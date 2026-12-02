@@ -45,12 +45,21 @@ export function crearStoreMemoria() {
       if (datos.clave) g.set(datos.clave, bloque);
       return { ok: true };
     },
-    async liberar(id, bloque) {
-      const datos = reservas.get(id)?.get(bloque);
-      if (!datos) return false;
-      reservas.get(id).delete(bloque);
-      if (datos.clave && grupos.get(id)?.get(datos.clave) === bloque) grupos.get(id).delete(datos.clave);
-      return true;
+    async liberar(id, bloque, clave) {
+      const r = reservas.get(id);
+      const actual = r?.get(bloque);
+      if (!actual) return 'libre';
+      const g = grupos.get(id);
+      if (clave && g?.get(clave) === bloque) {
+        r.delete(bloque);
+        g.delete(clave);
+        return 'liberado';
+      }
+      if (!actual.clave) {
+        r.delete(bloque);
+        return 'liberado';
+      }
+      return 'distinto';
     },
     async cambiarEstado(id, estado) {
       const meta = metas.get(id);

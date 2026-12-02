@@ -133,8 +133,8 @@ test('solo el docente libera, y el bloque queda libre', async () => {
   const { pedir } = montar();
   const id = await crearAgenda(pedir);
   await reservar(pedir, id, '10:17');
-  assert.equal((await pedir('DELETE', `agendas/${id}/reservas/1017`)).estado, 401);
-  const r = await pedir('DELETE', `agendas/${id}/reservas/1017`, { con: CLAVE });
+  assert.equal((await pedir('DELETE', `agendas/${id}/reservas/1017`, { cuerpo: { grupo: 'Los Lentes' } })).estado, 401);
+  const r = await pedir('DELETE', `agendas/${id}/reservas/1017`, { cuerpo: { grupo: 'Los Lentes' }, con: CLAVE });
   assert.equal(r.estado, 200);
   assert.equal(r.cuerpo.liberado, true);
   assert.equal((await reservar(pedir, id, '10:17', 'Otro')).estado, 201);
@@ -188,7 +188,7 @@ test('si el docente libera el bloque, el grupo puede reservar otro', async () =>
   const { pedir } = montar();
   const id = await crearAgenda(pedir);
   await reservar(pedir, id, '10:00', 'Los Pumas');
-  await pedir('DELETE', `agendas/${id}/reservas/1000`, { con: CLAVE });
+  await pedir('DELETE', `agendas/${id}/reservas/1000`, { cuerpo: { grupo: 'Los Pumas' }, con: CLAVE });
   assert.equal((await reservar(pedir, id, '10:17', 'Los Pumas')).estado, 201);
 });
 
@@ -200,4 +200,30 @@ test('la clave interna del grupo no se expone en la API', async () => {
   const docente = await pedir('GET', `agendas/${id}`, { con: CLAVE });
   assert.ok(!JSON.stringify(publica.cuerpo).includes('lospumas'));
   assert.ok(!JSON.stringify(docente.cuerpo).includes('lospumas'));
+});
+
+test('liberar exige el nombre del grupo que se quiere liberar', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  await reservar(pedir, id, '10:00', 'Los Pumas');
+  assert.equal((await pedir('DELETE', `agendas/${id}/reservas/1000`, { con: CLAVE })).estado, 400);
+});
+
+test('H02: si el bloque ya es de otro grupo, liberar responde 409 cambio y no borra', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  await reservar(pedir, id, '10:00', 'Los Leones');
+  const r = await pedir('DELETE', `agendas/${id}/reservas/1000`, { cuerpo: { grupo: 'Los Pumas' }, con: CLAVE });
+  assert.equal(r.estado, 409);
+  assert.equal(r.cuerpo.codigo, 'cambio');
+  const vista = await pedir('GET', `agendas/${id}`);
+  assert.equal(vista.cuerpo.bloques[0].grupo, 'Los Leones');
+});
+
+test('liberar un bloque que ya estaba libre responde liberado: false', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  const r = await pedir('DELETE', `agendas/${id}/reservas/1000`, { cuerpo: { grupo: 'Nadie' }, con: CLAVE });
+  assert.equal(r.estado, 200);
+  assert.equal(r.cuerpo.liberado, false);
 });

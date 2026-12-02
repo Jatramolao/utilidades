@@ -97,8 +97,8 @@ export function probarContrato(nombre, crear, opciones = {}) {
       assert.deepEqual(await store.leerReservas(meta.id), {
         '10:17': { grupo: 'G', integrantes: 'x', creada: 'ahora' },
     });
-    assert.equal(await store.liberar(meta.id, '10:17'), true);
-    assert.equal(await store.liberar(meta.id, '10:17'), false);
+    assert.equal(await store.liberar(meta.id, '10:17', ''), 'liberado', 'reserva antigua sin clave');
+    assert.equal(await store.liberar(meta.id, '10:17', ''), 'libre');
 
     const archivada = await store.cambiarEstado(meta.id, 'archivada');
     assert.equal(archivada.estado, 'archivada');
@@ -158,7 +158,7 @@ export function probarContrato(nombre, crear, opciones = {}) {
       await store.crearAgenda(meta);
       const datos = { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' };
       await store.reservar(meta.id, '10:00', datos);
-      assert.equal(await store.liberar(meta.id, '10:00'), true);
+      assert.equal(await store.liberar(meta.id, '10:00', 'g'), 'liberado');
       assert.deepEqual(await store.reservar(meta.id, '10:17', datos), { ok: true });
     });
   });
@@ -184,6 +184,22 @@ export function probarContrato(nombre, crear, opciones = {}) {
       const r = await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
       assert.deepEqual(r, { ok: false, motivo: 'no-existe' });
       assert.deepEqual(await store.leerReservas(meta.id), {});
+    });
+  });
+
+  test(`${nombre}: H02 una liberación atrasada no borra al grupo que entró después`, opciones, async () => {
+    const store = await crear();
+    await conLimpieza(store, async (nueva) => {
+      const meta = nueva();
+      await store.crearAgenda(meta);
+      const a = { grupo: 'A', integrantes: 'x', creada: 'ahora', clave: 'a' };
+      const b = { grupo: 'B', integrantes: 'y', creada: 'ahora', clave: 'b' };
+      await store.reservar(meta.id, '10:00', a);
+      assert.equal(await store.liberar(meta.id, '10:00', 'a'), 'liberado');
+      assert.deepEqual(await store.reservar(meta.id, '10:00', b), { ok: true });
+      assert.equal(await store.liberar(meta.id, '10:00', 'a'), 'distinto');
+      assert.equal((await store.leerReservas(meta.id))['10:00'].grupo, 'B');
+      assert.equal((await store.reservar(meta.id, '10:17', b)).motivo, 'repetido', 'B sigue con su bloque');
     });
   });
 }

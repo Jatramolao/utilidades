@@ -46,6 +46,7 @@ test('las claves llevan el prefijo agenda: y nada vence', async () => {
   await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
   await store.cambiarEstado(meta.id, 'archivada');
   await store.listarAgendas();
+  await store.liberar(meta.id, '10:00', 'g');
   await store.borrarAgenda(meta.id);
   revisarComandos(falso.comandos);
 });
@@ -57,6 +58,7 @@ test('H01/H04: cada escritura es un solo EVAL, así no puede quedar a medias', a
   const pasos = [
     ['crear', () => store.crearAgenda(meta)],
     ['reservar', () => store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' })],
+    ['liberar', () => store.liberar(meta.id, '10:00', 'g')],
     ['borrar', () => store.borrarAgenda(meta.id)],
   ];
   for (const [nombre, paso] of pasos) {

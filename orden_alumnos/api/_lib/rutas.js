@@ -8,7 +8,7 @@
  *   PATCH  /agendas/<id>                 docente  {estado: activa|archivada}
  *   DELETE /agendas/<id>                 docente  borra agenda y reservas
  *   POST   /agendas/<id>/reservas        público  {bloque, grupo, integrantes}; un bloque por grupo
- *   DELETE /agendas/<id>/reservas/<HHMM> docente  libera un bloque
+ *   DELETE /agendas/<id>/reservas/<HHMM> docente  {grupo}: libera si el bloque sigue siendo de ese grupo
  */
 
 import { validarNuevaAgenda, validarReserva, claveGrupo } from './validar.js';
@@ -116,11 +116,17 @@ async function reservar(store, id, cuerpo) {
   return ok(201, { bloque, fin: finDeBloque(bloque), grupo });
 }
 
-async function liberar(store, id, bloqueUrl) {
+async function liberar(store, id, bloqueUrl, cuerpo) {
   if (!/^\d{4}$/.test(bloqueUrl)) return fallo(400, 'Bloque inválido');
+  const grupo = typeof cuerpo?.grupo === 'string' ? cuerpo.grupo.trim() : '';
+  if (!grupo) return fallo(400, 'Falta el nombre del grupo a liberar');
   if (!(await store.leerAgenda(id))) return noExiste();
   const bloque = `${bloqueUrl.slice(0, 2)}:${bloqueUrl.slice(2)}`;
-  return ok(200, { liberado: await store.liberar(id, bloque) });
+  const resultado = await store.liberar(id, bloque, claveGrupo(grupo));
+  if (resultado === 'distinto') {
+    return fallo(409, 'Ese bloque cambió de grupo. Revisa la lista actualizada.', 'cambio');
+  }
+  return ok(200, { liberado: resultado === 'liberado' });
 }
 
 // --- Enrutado -------------------------------------------------------------
@@ -165,5 +171,5 @@ export async function manejar({ metodo, segmentos, cuerpo, autorizacion }, { sto
   if (metodo !== 'DELETE') return noPermitido();
   const negado = exigirDocente();
   if (negado) return negado;
-  return liberar(store, id, bloqueUrl);
+  return liberar(store, id, bloqueUrl, cuerpo);
 }

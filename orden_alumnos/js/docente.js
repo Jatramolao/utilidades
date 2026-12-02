@@ -184,7 +184,12 @@ function filaBloque(b) {
   return el('li', { class: 'bloque tomado' },
     celdaHora(b),
     el('span', { class: 'grupo' }, el('strong', {}, b.grupo), el('small', {}, b.integrantes ?? '')),
-    el('button', { class: 'secundario chico', type: 'button', onclick: () => liberar(b) }, 'Liberar'),
+    el('button', {
+      class: 'secundario chico',
+      type: 'button',
+      'aria-label': `Liberar a ${b.grupo}, bloque de ${rango(b.inicio, b.fin)}`,
+      onclick: (evento) => liberar(b, evento.currentTarget),
+    }, 'Liberar'),
   );
 }
 
@@ -216,11 +221,20 @@ async function cargarDetalle(id) {
   pintarDetalle();
 }
 
-async function liberar(b) {
+async function liberar(b, boton) {
   if (!confirm(`¿Liberar el bloque de ${rango(b.inicio, b.fin)} de "${b.grupo}"?`)) return;
   const id = agenda.id;
-  const r = await accion(() => api('DELETE', `agendas/${id}/reservas/${b.inicio.replace(':', '')}`), $('#aviso-detalle'));
-  if (r) await cargarDetalle(id);
+  boton.disabled = true;
+  try {
+    const r = await accion(
+      () => api('DELETE', `agendas/${id}/reservas/${b.inicio.replace(':', '')}`, { grupo: b.grupo }),
+      $('#aviso-detalle'),
+    );
+    if (r?.datos?.liberado === false) avisar($('#aviso-detalle'), 'Ese bloque ya estaba libre.');
+  } finally {
+    boton.disabled = false;
+    if (location.hash.slice(1) === id) await cargarDetalle(id);
+  }
 }
 
 function textoLista(a) {

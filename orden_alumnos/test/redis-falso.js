@@ -26,6 +26,20 @@ export function crearRedisFalso() {
       if (clave !== '') llamar('HSET', grupos, clave, bloque);
       return ['ok'];
     }],
+    [SCRIPTS.liberar, ([reservas, grupos], [bloque, clave]) => {
+      const actual = llamar('HGET', reservas, bloque);
+      if (actual == null) return 'libre';
+      if (clave !== '' && llamar('HGET', grupos, clave) === bloque) {
+        llamar('HDEL', reservas, bloque);
+        llamar('HDEL', grupos, clave);
+        return 'liberado';
+      }
+      if (!actual.includes('"clave":')) {
+        llamar('HDEL', reservas, bloque);
+        return 'liberado';
+      }
+      return 'distinto';
+    }],
     [SCRIPTS.crear, ([meta, indice], [json, id]) => {
       if (llamar('SET', meta, json, 'NX') == null) return 0;
       llamar('SADD', indice, id);

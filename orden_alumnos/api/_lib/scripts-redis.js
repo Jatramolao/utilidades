@@ -26,6 +26,24 @@ if ARGV[3] ~= '' then redis.call('HSET', KEYS[3], ARGV[3], ARGV[1]) end
 return {'ok'}
 `,
 
+  // KEYS: reservas, grupos · ARGV: bloque, clave del grupo que el docente vio
+  // Devuelve 'libre' (no había reserva), 'liberado' o 'distinto' (el bloque es de otro grupo).
+  // Una reserva antigua, guardada antes de existir la clave, se libera igual.
+  liberar: `
+local actual = redis.call('HGET', KEYS[1], ARGV[1])
+if not actual then return 'libre' end
+if ARGV[2] ~= '' and redis.call('HGET', KEYS[2], ARGV[2]) == ARGV[1] then
+  redis.call('HDEL', KEYS[1], ARGV[1])
+  redis.call('HDEL', KEYS[2], ARGV[2])
+  return 'liberado'
+end
+if not string.find(actual, '"clave":', 1, true) then
+  redis.call('HDEL', KEYS[1], ARGV[1])
+  return 'liberado'
+end
+return 'distinto'
+`,
+
   // KEYS: meta, índice · ARGV: meta JSON, id
   crear: `
 if not redis.call('SET', KEYS[1], ARGV[1], 'NX') then return 0 end
