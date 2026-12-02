@@ -1,9 +1,9 @@
 /*
- * Sistema visual de la agenda: paleta "Benibana" (cártamo).
- * Degradado de cuatro paradas (sRGB): #552438 0 % · #BE4155 35 % · #EE8577 59 % · #F3CFAC 100 %.
+ * Sistema visual de la agenda: paleta "Seiji" (celadón).
+ * Degradado de cuatro paradas (sRGB): #153E3B 0 % · #4F897A 37 % · #A4C9B0 68 % · #E7E9CF 100 %.
  * El degradado es el material de acento: barra superior, títulos y botón principal.
- * Lo que se toca (links, foco, bordes activos) usa el ciruela; el texto nunca va sobre la parte clara.
- * Rojo ladrillo solo para acciones destructivas y errores. Un solo radio para todo.
+ * Lo que se toca (links, foco, bordes activos) usa el verde profundo; el texto nunca va sobre la parte clara.
+ * Rojo solo para acciones destructivas y errores. Un solo radio para todo.
  */
 /* Archivo (OFL, fonts/OFL.txt): un solo archivo variable con peso 100–900 y ancho 62–125. */
 @font-face {
@@ -15,24 +15,25 @@
   font-display: swap;
 }
 :root {
-  --beni-1: #552438;
-  --beni-2: #BE4155;
-  --beni-3: #EE8577;
-  --beni-4: #F3CFAC;
-  --benibana: linear-gradient(180deg, var(--beni-1) 0%, var(--beni-2) 35%, var(--beni-3) 59%, var(--beni-4) 100%);
-  /* Tramo oscuro del degradado: el único que sostiene texto blanco o va como texto sobre fondo claro. */
-  --beni-tinta: linear-gradient(120deg, var(--beni-1) 0%, var(--beni-2) 100%);
-  --fondo: #faf4ef;
-  --superficie: #fffcfa;
-  --texto: #2a1a20;
-  --suave: #6e5a5f;
-  --borde: #ead8cf;
-  --acento: #7a2e45;
-  --acento-fuerte: #552438;
-  --acento-texto: #fffcfa;
-  --acento-suave: #f8e3d8;
-  --peligro: #9b2c1f;
-  --peligro-suave: #f8e1dc;
+  --tono-1: #153E3B;
+  --tono-2: #4F897A;
+  --tono-3: #A4C9B0;
+  --tono-4: #E7E9CF;
+  --degradado: linear-gradient(180deg, var(--tono-1) 0%, var(--tono-2) 37%, var(--tono-3) 68%, var(--tono-4) 100%);
+  /* Tramo oscuro del degradado: el único que sostiene texto blanco o va como texto sobre fondo claro.
+     Termina antes de #4F897A puro, que con texto blanco no llega a 4,5:1. */
+  --tinta: linear-gradient(120deg, var(--tono-1) 0%, #3d7568 100%);
+  --fondo: #f4f5ec;
+  --superficie: #fcfcf7;
+  --texto: #14211f;
+  --suave: #536460;
+  --borde: #d4dccf;
+  --acento: #2c6357;
+  --acento-fuerte: #153E3B;
+  --acento-texto: #fcfcf7;
+  --acento-suave: #e1ece2;
+  --peligro: #a3362b;
+  --peligro-suave: #f6e4e1;
   --texto-fuente: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Rótulo: Archivo en su ancho máximo y peso negro, siempre en mayúsculas. */
   --rotulo: 900 1em/1 "Archivo", system-ui, sans-serif;
@@ -45,18 +46,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --beni-tinta: linear-gradient(120deg, var(--beni-3) 0%, var(--beni-4) 100%);
-    --fondo: #170e12;
-    --superficie: #21151b;
-    --texto: #f6e9e2;
-    --suave: #c2a9a8;
-    --borde: #3e2a32;
-    --acento: #ee8577;
-    --acento-fuerte: #f3cfac;
-    --acento-texto: #2a0f17;
-    --acento-suave: #3a1e27;
-    --peligro: #ff8f7d;
-    --peligro-suave: #3d1f1d;
+    --tinta: linear-gradient(120deg, var(--tono-3) 0%, var(--tono-4) 100%);
+    --fondo: #0c1615;
+    --superficie: #13211f;
+    --texto: #e8eee5;
+    --suave: #a2b3ab;
+    --borde: #2a3c38;
+    --acento: #a4c9b0;
+    --acento-fuerte: #e7e9cf;
+    --acento-texto: #0e2321;
+    --acento-suave: #1a2f2b;
+    --peligro: #f08a7c;
+    --peligro-suave: #3a2220;
     color-scheme: dark;
   }
 }
@@ -68,16 +69,16 @@ body {
   /* Un velo del degradado baja desde la barra y se apaga antes del contenido: tiñe, no compite. */
   background:
     linear-gradient(180deg,
-      color-mix(in srgb, var(--beni-2) 16%, transparent) 0,
-      color-mix(in srgb, var(--beni-3) 8%, transparent) 180px,
+      color-mix(in srgb, var(--tono-2) 16%, transparent) 0,
+      color-mix(in srgb, var(--tono-3) 8%, transparent) 180px,
       transparent 420px) no-repeat,
     var(--fondo);
   color: var(--texto);
   font: 16px/1.5 var(--texto-fuente);
   -webkit-font-smoothing: antialiased;
   /* Barra del degradado arriba de todo, como el canto de una muestra de color. */
-  border-top: 6px solid var(--beni-2);
-  border-image: linear-gradient(90deg, var(--beni-1) 0%, var(--beni-2) 35%, var(--beni-3) 59%, var(--beni-4) 100%) 1;
+  border-top: 6px solid var(--tono-2);
+  border-image: linear-gradient(90deg, var(--tono-1) 0%, var(--tono-2) 37%, var(--tono-3) 68%, var(--tono-4) 100%) 1;
 }
 .contenedor { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
 h1 {
@@ -90,7 +91,7 @@ h1 {
   text-wrap: balance;
   margin: 0 0 10px;
   /* Título con el tramo oscuro del degradado; padding-bottom evita cortar los descendentes. */
-  background: var(--beni-tinta);
+  background: var(--tinta);
   -webkit-background-clip: text; background-clip: text;
   color: transparent;
   padding-bottom: .06em;
@@ -126,7 +127,7 @@ button, .boton {
   border-radius: var(--radio);
   min-height: 44px;
   padding: 9px 18px;
-  background: var(--acento) var(--beni-tinta);
+  background: var(--acento) var(--tinta);
   background-size: 160% 100%;
   background-position: 0 0;
   color: var(--acento-texto);
@@ -199,7 +200,7 @@ a.tarjeta, a.tarjeta:visited { color: inherit; }
 a.tarjeta:hover { border-color: var(--acento); color: inherit; }
 /* Las agendas del panel llevan el canto del degradado a la izquierda. */
 a.tarjeta { position: relative; overflow: hidden; padding-left: 22px; }
-a.tarjeta::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--benibana); }
+a.tarjeta::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--degradado); }
 .tarjeta strong { display: block; font-size: 1.08rem; font-weight: 700; font-stretch: 112%; }
 .tarjeta span { display: block; color: var(--suave); }
 .tarjeta h2 { margin-top: 0; }
@@ -305,7 +306,7 @@ dialog h2 { margin: 0 0 2px; }
 @media (max-width: 520px) {
   dialog { margin: 16px auto auto; padding: 20px; }
 }
-dialog::backdrop { background: rgb(40 14 24 / .55); }
+dialog::backdrop { background: rgb(6 22 20 / .55); }
 
 /* ---------------------------------------------------------------------------
  * Movimiento. Solo opacidad y transform (no mueven el resto de la página).
