@@ -1,20 +1,30 @@
 /*
- * Sistema visual de la agenda.
- * Un solo acento (verde) para todo lo que se toca: botones, links, foco y bloques libres.
- * Un solo radio para controles y contenedores. Rojo solo para acciones destructivas y errores.
+ * Sistema visual de la agenda: paleta "Benibana" (cártamo).
+ * Degradado de cuatro paradas (sRGB): #552438 0 % · #BE4155 35 % · #EE8577 59 % · #F3CFAC 100 %.
+ * El degradado es el material de acento: barra superior, títulos y botón principal.
+ * Lo que se toca (links, foco, bordes activos) usa el ciruela; el texto nunca va sobre la parte clara.
+ * Rojo ladrillo solo para acciones destructivas y errores. Un solo radio para todo.
  */
 :root {
-  --fondo: #f2f4f3;
-  --superficie: #fcfdfc;
-  --texto: #1b1f1d;
-  --suave: #59615d;
-  --borde: #d5dbd8;
-  --acento: #2f5d50;
-  --acento-fuerte: #23483e;
-  --acento-texto: #fcfdfc;
-  --acento-suave: #e3ede9;
-  --peligro: #a3362b;
-  --peligro-suave: #f6e4e1;
+  --beni-1: #552438;
+  --beni-2: #BE4155;
+  --beni-3: #EE8577;
+  --beni-4: #F3CFAC;
+  --benibana: linear-gradient(180deg, var(--beni-1) 0%, var(--beni-2) 35%, var(--beni-3) 59%, var(--beni-4) 100%);
+  /* Tramo oscuro del degradado: el único que sostiene texto blanco o va como texto sobre fondo claro. */
+  --beni-tinta: linear-gradient(120deg, var(--beni-1) 0%, var(--beni-2) 100%);
+  --fondo: #faf4ef;
+  --superficie: #fffcfa;
+  --texto: #2a1a20;
+  --suave: #6e5a5f;
+  --borde: #ead8cf;
+  --acento: #7a2e45;
+  --acento-fuerte: #552438;
+  --acento-texto: #fffcfa;
+  --acento-suave: #f8e3d8;
+  --peligro: #9b2c1f;
+  --peligro-suave: #f8e1dc;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --radio: 10px;
   --rapido: 140ms cubic-bezier(.2, .8, .2, 1);
   /* Movimiento: salida rápida y frenado suave. Todo bajo 300 ms salvo la celebración de reservar. */
@@ -23,17 +33,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fondo: #131615;
-    --superficie: #1c201e;
-    --texto: #e8ece9;
-    --suave: #a0a9a4;
-    --borde: #323935;
-    --acento: #7fb8a6;
-    --acento-fuerte: #9cccbd;
-    --acento-texto: #0f1f1a;
-    --acento-suave: #1f2e29;
-    --peligro: #e5786c;
-    --peligro-suave: #3a2220;
+    --beni-tinta: linear-gradient(120deg, var(--beni-3) 0%, var(--beni-4) 100%);
+    --fondo: #170e12;
+    --superficie: #21151b;
+    --texto: #f6e9e2;
+    --suave: #c2a9a8;
+    --borde: #3e2a32;
+    --acento: #ee8577;
+    --acento-fuerte: #f3cfac;
+    --acento-texto: #2a0f17;
+    --acento-suave: #3a1e27;
+    --peligro: #ff8f7d;
+    --peligro-suave: #3d1f1d;
     color-scheme: dark;
   }
 }
@@ -41,13 +52,32 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--fondo);
+  min-height: 100dvh;
+  /* Un velo del degradado baja desde la barra y se apaga antes del contenido: tiñe, no compite. */
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--beni-2) 16%, transparent) 0,
+      color-mix(in srgb, var(--beni-3) 8%, transparent) 180px,
+      transparent 420px) no-repeat,
+    var(--fondo);
   color: var(--texto);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Barra del degradado arriba de todo, como el canto de una muestra de color. */
+  border-top: 6px solid var(--beni-2);
+  border-image: linear-gradient(90deg, var(--beni-1) 0%, var(--beni-2) 35%, var(--beni-3) 59%, var(--beni-4) 100%) 1;
 }
 .contenedor { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
-h1 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 6px; }
+h1 {
+  font-size: 1.9rem; line-height: 1.15; letter-spacing: -.025em; font-weight: 750; margin: 0 0 6px;
+  /* Título con el tramo oscuro del degradado; padding-bottom evita cortar los descendentes. */
+  background: var(--beni-tinta);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+  padding-bottom: .06em;
+  width: fit-content; max-width: 100%;
+}
+@media (forced-colors: active) { h1 { color: CanvasText; background: none; } }
 h2 { font-size: 1.1rem; margin: 32px 0 12px; }
 .nota { color: var(--suave); margin: 4px 0; }
 .error { color: var(--peligro); }
@@ -68,7 +98,9 @@ button, .boton {
   border-radius: var(--radio);
   min-height: 44px;
   padding: 9px 18px;
-  background: var(--acento);
+  background: var(--acento) var(--beni-tinta);
+  background-size: 160% 100%;
+  background-position: 0 0;
   color: var(--acento-texto);
   cursor: pointer;
   text-decoration: none;
@@ -76,17 +108,18 @@ button, .boton {
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  transition: background-color var(--rapido), border-color var(--rapido), color var(--rapido), transform var(--rapido);
+  transition: background-position 260ms var(--salida), background-color var(--rapido), border-color var(--rapido), color var(--rapido), transform var(--rapido);
 }
 .boton:visited { color: var(--acento-texto); }
-button:hover, .boton:hover { background: var(--acento-fuerte); border-color: var(--acento-fuerte); color: var(--acento-texto); }
+/* Al pasar, el degradado se corre hacia el rosado: el botón "se enciende" sin cambiar de color base. */
+button:hover, .boton:hover { background-position: 100% 0; border-color: var(--acento); color: var(--acento-texto); }
 button:active, .boton:active { transform: scale(.97); }
 button:disabled { opacity: .6; cursor: progress; transform: none; }
 
-button.secundario { background: transparent; color: var(--texto); border-color: var(--borde); }
-button.secundario:hover { color: var(--acento); border-color: var(--acento); background: var(--acento-suave); }
-button.peligro { background: transparent; color: var(--peligro); border-color: currentColor; }
-button.peligro:hover { background: var(--peligro-suave); color: var(--peligro); border-color: var(--peligro); }
+button.secundario { background: transparent none; color: var(--texto); border-color: var(--borde); }
+button.secundario:hover { color: var(--acento); border-color: var(--acento); background: var(--acento-suave) none; }
+button.peligro { background: transparent none; color: var(--peligro); border-color: currentColor; }
+button.peligro:hover { background: var(--peligro-suave) none; color: var(--peligro); border-color: var(--peligro); }
 button.chico { min-height: 36px; padding: 5px 14px; font-size: .95rem; }
 
 :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
@@ -117,7 +150,8 @@ input::placeholder { color: var(--suave); opacity: .8; }
 form > button[type="submit"] { margin-top: 16px; }
 .error:empty { display: none; }
 .ayuda { font-size: .9rem; color: var(--suave); margin: 6px 0 0; }
-.estado-panel { font-size: .85rem; margin: 0 0 12px; }
+/* Rótulos técnicos en monoespaciada y versalitas, como la ficha de la muestra. */
+.estado-panel { font: 500 .75rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 12px; }
 
 .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .cabecera h1 { margin: 0; }
@@ -135,6 +169,9 @@ form > button[type="submit"] { margin-top: 16px; }
 }
 a.tarjeta, a.tarjeta:visited { color: inherit; }
 a.tarjeta:hover { border-color: var(--acento); color: inherit; }
+/* Las agendas del panel llevan el canto del degradado a la izquierda. */
+a.tarjeta { position: relative; overflow: hidden; padding-left: 22px; }
+a.tarjeta::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--benibana); }
 .tarjeta strong { display: block; font-size: 1.05rem; }
 .tarjeta span { display: block; color: var(--suave); }
 .tarjeta h2 { margin-top: 0; }
@@ -187,8 +224,9 @@ details[open] summary { margin-bottom: 8px; }
 .bloque.mio { border: 2px solid var(--acento); }
 /* El lugar es lo primero que se lee: número grande, del ancho de una columna fija. */
 .lugar {
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-weight: 600;
   line-height: 1;
   min-width: 2.5rem;
   font-variant-numeric: tabular-nums;
@@ -196,7 +234,7 @@ details[open] summary { margin-bottom: 8px; }
 .bloque.libre .lugar { color: var(--acento); }
 .bloque.tomado .lugar { color: var(--suave); }
 .bloque.mio .lugar { color: var(--acento); }
-.grupo small.horario { font-variant-numeric: tabular-nums; }
+.grupo small.horario { font-family: var(--mono); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .oculto {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -216,7 +254,7 @@ details[open] summary { margin-bottom: 8px; }
 .compartir { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0; }
 .compartir a { overflow-wrap: anywhere; }
 
-.qr { width: 160px; cursor: zoom-in; background: #fcfdfc; border-radius: var(--radio); padding: 6px; }
+.qr { width: 160px; cursor: zoom-in; background: #fffcfa; border-radius: var(--radio); padding: 6px; }
 .qr svg { display: block; width: 100%; height: auto; }
 .qr-grande {
   position: fixed; inset: 0; width: auto; z-index: 10;
@@ -239,7 +277,7 @@ dialog h2 { margin: 0 0 2px; }
 @media (max-width: 520px) {
   dialog { margin: 16px auto auto; padding: 20px; }
 }
-dialog::backdrop { background: rgb(10 14 12 / .5); }
+dialog::backdrop { background: rgb(40 14 24 / .55); }
 
 /* ---------------------------------------------------------------------------
  * Movimiento. Solo opacidad y transform (no mueven el resto de la página).
