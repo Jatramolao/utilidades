@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pedir, resolverIntervalo, TIEMPO_MAX_MS } from '../js/api.js';
+import { pedir, resolverIntervalo, senalConLimite, TIEMPO_MAX_MS } from '../js/api.js';
 
 test('cada petición lleva un tiempo máximo de espera', async (t) => {
   let opciones;
@@ -21,4 +21,22 @@ test('el intervalo de sondeo puede ser fijo o calcularse en cada vuelta', () => 
   assert.equal(resolverIntervalo(segunEstado), 4000);
   cerrada = true;
   assert.equal(resolverIntervalo(segunEstado), 20000);
+});
+
+test('senalConLimite usa la función nativa cuando existe', () => {
+  assert.ok(senalConLimite(1000) instanceof AbortSignal);
+});
+
+test('senalConLimite aborta por su cuenta si AbortSignal.timeout no existe (teléfonos antiguos)', async () => {
+  const original = AbortSignal.timeout;
+  try {
+    AbortSignal.timeout = undefined;
+    const senal = senalConLimite(10);
+    assert.ok(senal instanceof AbortSignal);
+    assert.equal(senal.aborted, false);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(senal.aborted, true);
+  } finally {
+    AbortSignal.timeout = original;
+  }
 });

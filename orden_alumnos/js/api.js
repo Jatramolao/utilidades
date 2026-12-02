@@ -22,6 +22,13 @@ export function borrarClave() {
   try { localStorage.removeItem(CLAVE_DOCENTE); } catch { /* idem */ }
 }
 
+export function senalConLimite(ms) {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const controlador = new AbortController();
+  setTimeout(() => controlador.abort(), ms);
+  return controlador.signal;
+}
+
 export async function pedir(metodo, ruta, { cuerpo, clave } = {}) {
   const headers = {};
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
@@ -30,7 +37,7 @@ export async function pedir(metodo, ruta, { cuerpo, clave } = {}) {
     method: metodo,
     headers,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-    signal: AbortSignal.timeout(TIEMPO_MAX_MS),
+    signal: senalConLimite(TIEMPO_MAX_MS),
   });
   let datos = null;
   try { datos = await respuesta.json(); } catch { /* cuerpo vacío */ }

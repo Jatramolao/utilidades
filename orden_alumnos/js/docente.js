@@ -11,7 +11,7 @@ let agenda = null;
 let detener = null;
 let firmaLista = '';
 let firmaDetalle = '';
-const HORA = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const HORA = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
 /** Muestra si lo que se ve está al día: hora de la última actualización o el motivo del fallo. */
 function marcarEstado(r) {
@@ -115,9 +115,11 @@ async function cargarLista() {
   try {
     r = await api('GET', 'agendas');
   } catch {
+    if (location.hash.slice(1)) return; // ya no estamos en la lista
     marcarEstado(null);
     return;
   }
+  if (location.hash.slice(1)) return; // respuesta tardía: ya se navegó a un detalle
   marcarEstado(r);
   if (r.estado !== 200) return;
   const firma = JSON.stringify(r.datos.agendas);
@@ -245,6 +247,7 @@ async function cargarDetalle(id) {
   marcarEstado(r);
   if (r.estado === 404) {
     agenda = null;
+    firmaDetalle = '';
     $('#detalle-titulo').textContent = 'Esta agenda no existe';
     $('#detalle-sub').textContent = '';
     vaciar($('#detalle-bloques'));
