@@ -91,7 +91,7 @@ propia base Redis o compartiendo la de `nube-palabras` con prefijo de claves
   - Bloque tomado un instante antes → aviso "Otro grupo tomó ese bloque recién,
     elige otro", la lista se refresca y el formulario conserva lo escrito.
   - Agenda archivada → "Las inscripciones están cerradas", lista solo lectura.
-- La lista se refresca cada 3 s mientras la pestaña está visible
+- La lista se refresca cada 4 s con la agenda abierta (cada 20 s si está cerrada) mientras la pestaña está visible
   (`visibilitychange`), para no gastar peticiones con el teléfono bloqueado.
 
 ### 3. Inicio — `/`
@@ -108,7 +108,7 @@ Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
 | `agenda:indice` | SET | ids de todas las agendas |
 | `agenda:<id>:meta` | STRING (JSON) | `{id, titulo, fecha, inicio, fin, cambio, bloques: ["10:00", "10:17", …], estado: "activa"\|"archivada", creada}` |
 | `agenda:<id>:reservas` | HASH | campo = hora de inicio del bloque (`"10:15"`), valor = JSON `{grupo, integrantes, creada, clave}` |
-| `agenda:<id>:grupos` | HASH | campo = clave normalizada del grupo, valor = bloque. Se toma con `HSETNX` antes que el bloque y se suelta si el bloque ya estaba tomado o al liberar. |
+| `agenda:<id>:grupos` | HASH | campo = clave normalizada del grupo, valor = bloque. Lo escribe el script `reservar` en el mismo paso que la reserva, solo si el bloque quedó tomado; lo borra el script `liberar`. |
 
 - `id`: 6 caracteres aleatorios de un alfabeto sin ambiguos (sin `0 O 1 l I`).
   Se reintenta si choca.
@@ -166,7 +166,8 @@ orden_alumnos/
 
 Interfaz del store (la misma en memoria y Redis):
 `crearAgenda(meta)`, `listarAgendas()`, `leerAgenda(id)`, `leerReservas(id)`,
-`reservar(id, bloque, datos) → boolean`, `liberar(id, bloque)`,
+`reservar(id, bloque, datos) → {ok: true} | {ok: false, motivo: 'tomado'|'cerrada'|'no-existe'} | {ok: false, motivo: 'repetido', bloque}`,
+`liberar(id, bloque, clave) → 'liberado'|'libre'|'distinto'`,
 `cambiarEstado(id, estado)`, `borrarAgenda(id)`.
 
 ## Errores
