@@ -9,9 +9,23 @@ const linkAlumno = (id) => `${location.origin}/a/${id}`;
 let clave = leerClave();
 let agenda = null;
 let detener = null;
+let firmaLista = '';
+let firmaDetalle = '';
+const HORA = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** Muestra si lo que se ve está al día: hora de la última actualización o el motivo del fallo. */
+function marcarEstado(r) {
+  const salida = $('#estado-panel');
+  if (r?.estado === 401) return; // api() ya volvió al login
+  salida.hidden = false;
+  if (!r) avisar(salida, 'Sin conexión. Reintentando…', true);
+  else if ((r.estado >= 200 && r.estado < 300) || r.estado === 404) avisar(salida, `Actualizado a las ${HORA.format(new Date())}`);
+  else avisar(salida, `No se pudo actualizar: ${r.datos?.error ?? `error ${r.estado}`}. Reintentando…`, true);
+}
 
 function mostrar(vista) {
   for (const nombre of ['login', 'lista', 'detalle']) $(`#vista-${nombre}`).hidden = nombre !== vista;
+  $('#estado-panel').hidden = true;
 }
 
 const ID_VALIDO = /^[a-hjkmnp-z2-9]{6}$/; // mismo alfabeto que api/_lib/ids.js
@@ -97,8 +111,18 @@ function pintarAgendas(contenedor, agendas, textoVacio) {
 }
 
 async function cargarLista() {
-  const r = await api('GET', 'agendas');
+  let r;
+  try {
+    r = await api('GET', 'agendas');
+  } catch {
+    marcarEstado(null);
+    return;
+  }
+  marcarEstado(r);
   if (r.estado !== 200) return;
+  const firma = JSON.stringify(r.datos.agendas);
+  if (firma === firmaLista) return;
+  firmaLista = firma;
   const activas = r.datos.agendas.filter((a) => a.estado === 'activa');
   const archivadas = r.datos.agendas.filter((a) => a.estado === 'archivada');
   pintarAgendas($('#agendas-activas'), activas, 'Aún no tienes agendas activas. Crea la primera arriba.');
@@ -194,6 +218,9 @@ function filaBloque(b) {
 }
 
 function pintarDetalle() {
+  const firma = JSON.stringify(agenda);
+  if (firma === firmaDetalle) return;
+  firmaDetalle = firma;
   const a = agenda;
   document.title = `${a.titulo} | Panel docente`;
   $('#detalle-titulo').textContent = a.titulo;
@@ -207,8 +234,15 @@ function pintarDetalle() {
 }
 
 async function cargarDetalle(id) {
-  const r = await api('GET', `agendas/${id}`);
+  let r;
+  try {
+    r = await api('GET', `agendas/${id}`);
+  } catch {
+    if (location.hash.slice(1) === id) marcarEstado(null);
+    return;
+  }
   if (location.hash.slice(1) !== id) return; // respuesta vieja: ya se navegó a otra vista
+  marcarEstado(r);
   if (r.estado === 404) {
     agenda = null;
     $('#detalle-titulo').textContent = 'Esta agenda no existe';
@@ -295,6 +329,8 @@ $('#qr').addEventListener('keydown', (e) => {
 function enrutar() {
   detener?.();
   detener = null;
+  firmaLista = '';
+  firmaDetalle = '';
   if (!clave) {
     mostrar('login');
     return;

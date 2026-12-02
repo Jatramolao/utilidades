@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pedir, resolverIntervalo, TIEMPO_MAX_MS } from '../js/api.js';
+
+test('cada petición lleva un tiempo máximo de espera', async (t) => {
+  let opciones;
+  t.mock.method(globalThis, 'fetch', async (_url, op) => {
+    opciones = op;
+    return { status: 200, json: async () => ({ ok: true }) };
+  });
+  const r = await pedir('GET', 'agendas/abc234');
+  assert.equal(r.estado, 200);
+  assert.ok(opciones.signal instanceof AbortSignal);
+  assert.equal(TIEMPO_MAX_MS, 8000);
+});
+
+test('el intervalo de sondeo puede ser fijo o calcularse en cada vuelta', () => {
+  assert.equal(resolverIntervalo(3000), 3000);
+  let cerrada = false;
+  const segunEstado = () => (cerrada ? 20000 : 4000);
+  assert.equal(resolverIntervalo(segunEstado), 4000);
+  cerrada = true;
+  assert.equal(resolverIntervalo(segunEstado), 20000);
+});

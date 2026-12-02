@@ -115,6 +115,7 @@ input::placeholder { color: var(--suave); opacity: .8; }
 form > button[type="submit"] { margin-top: 16px; }
 .error:empty { display: none; }
 .ayuda { font-size: .9rem; color: var(--suave); margin: 6px 0 0; }
+.estado-panel { font-size: .85rem; margin: 0 0 12px; }
 
 .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .cabecera h1 { margin: 0; }

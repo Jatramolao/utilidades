@@ -2,6 +2,11 @@
 
 const CLAVE_DOCENTE = 'agenda:clave';
 
+/** Una petición que no responde en este tiempo cuenta como sin conexión. */
+export const TIEMPO_MAX_MS = 8000;
+
+export const resolverIntervalo = (cadaMs) => (typeof cadaMs === 'function' ? cadaMs() : cadaMs);
+
 export function leerLocal(clave) {
   try { return JSON.parse(localStorage.getItem(clave)); } catch { return null; }
 }
@@ -25,6 +30,7 @@ export async function pedir(metodo, ruta, { cuerpo, clave } = {}) {
     method: metodo,
     headers,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    signal: AbortSignal.timeout(TIEMPO_MAX_MS),
   });
   let datos = null;
   try { datos = await respuesta.json(); } catch { /* cuerpo vacío */ }
@@ -35,6 +41,7 @@ export async function pedir(metodo, ruta, { cuerpo, clave } = {}) {
  * Corre `tarea` ahora y luego cada `cadaMs`, solo con la pestaña visible:
  * un teléfono bloqueado no gasta peticiones. Al volver a la pestaña refresca
  * de inmediato. Nunca hay dos vueltas en curso a la vez.
+ * `cadaMs` puede ser un número o una función que lo calcula en cada vuelta.
  */
 export function sondear(tarea, cadaMs = 3000) {
   let temporizador = null;
@@ -48,7 +55,7 @@ export function sondear(tarea, cadaMs = 3000) {
       enCurso = true;
       try { await tarea(); } catch (falla) { console.warn(falla); } finally { enCurso = false; }
     }
-    if (activo) temporizador = setTimeout(vuelta, cadaMs);
+    if (activo) temporizador = setTimeout(vuelta, resolverIntervalo(cadaMs));
   }
 
   const alVolver = () => { if (document.visibilityState === 'visible') vuelta(); };

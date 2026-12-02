@@ -8,6 +8,7 @@ const CLAVE_MIA = `agenda:reserva:${id}`;
 
 let agenda = null;
 let elegido = null;
+let firmaPintada = '';
 
 function esMia(b) {
   const mia = leerLocal(CLAVE_MIA);
@@ -27,11 +28,21 @@ function filaBloque(b, sinReservar) {
     hora,
     sinReservar
       ? el('span', { class: 'grupo nota' }, 'Libre')
-      : el('span', { class: 'grupo' }, el('button', { class: 'chico', type: 'button', onclick: () => abrir(b) }, 'Reservar')),
+      : el('span', { class: 'grupo' }, el('button', {
+        class: 'chico',
+        type: 'button',
+        'aria-label': `Reservar el bloque de ${rango(b.inicio, b.fin)}`,
+        onclick: () => abrir(b),
+      }, 'Reservar')),
   );
 }
 
 function pintar() {
+  // Redibujar la lista cada 3 s aunque nada cambie borra el botón enfocado y
+  // con él el foco del teclado (y puede perder un toque). Solo se pinta si cambió.
+  const firma = JSON.stringify([agenda, leerLocal(CLAVE_MIA), $('#confirmacion').hidden]);
+  if (firma === firmaPintada) return;
+  firmaPintada = firma;
   document.title = `${agenda.titulo} | Agenda`;
   $('#titulo').textContent = agenda.titulo;
   $('#subtitulo').textContent = `${formatearFecha(agenda.fecha)}. Cada grupo tiene 15 minutos.`;
@@ -54,6 +65,7 @@ function pintar() {
 let ultimaPeticion = 0;
 
 function noExiste() {
+  firmaPintada = '';
   $('#titulo').textContent = 'Esta agenda no existe';
   $('#subtitulo').textContent = 'Revisa el link que te compartió tu docente.';
   vaciar($('#bloques'));
@@ -135,5 +147,6 @@ form.addEventListener('submit', async (evento) => {
   }
 });
 
-if (ID_VALIDO) sondear(cargar, 3000);
+// Abierta: cada 4 s. Cerrada: ya nadie puede reservar, basta cada 20 s (menos comandos Redis).
+if (ID_VALIDO) sondear(cargar, () => (agenda && agenda.estado !== 'activa' ? 20000 : 4000));
 else noExiste();
