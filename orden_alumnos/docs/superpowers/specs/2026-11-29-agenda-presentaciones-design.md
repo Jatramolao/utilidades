@@ -114,11 +114,15 @@ Prefijo `agenda:` en todas las claves. Sin TTL en ninguna.
   Se reintenta si choca.
 - Fechas y horas se guardan como texto local (`"2026-12-03"`, `"10:15"`), sin
   conversión de zona horaria: es la hora de la sala de clases.
-- **Atomicidad**: reservar es `HSETNX agenda:<id>:reservas <bloque> <json>`.
-  Redis garantiza que de N intentos simultáneos sobre el mismo campo, exactamente
-  uno devuelve 1. Esa es toda la protección contra la carrera; no hay lectura
-  previa que pueda quedar vieja.
-- Liberar es `HDEL`. Borrar agenda es `DEL` de sus dos claves + `SREM` del índice.
+- **Atomicidad**: cada escritura es un solo `EVAL` de un script Lua
+  (`api/_lib/scripts-redis.js`) que Redis ejecuta entero. Reservar comprueba en
+  el mismo paso que la agenda exista y esté abierta, que el nombre del grupo no
+  tenga bloque y que el bloque esté libre, y recién entonces escribe reserva y
+  nombre. De N intentos simultáneos sobre el mismo bloque gana uno, y nada queda
+  a medias si se corta la red. (Ronda 2, 2026-12-01)
+- Liberar recibe el grupo que el docente vio y borra reserva y nombre solo si el
+  bloque sigue siendo de ese grupo; si no, responde `409 cambio`. Crear agenda
+  (`SET NX` + índice) y borrarla (sus tres claves + índice) también son un solo script.
 
 ## API
 
@@ -131,7 +135,7 @@ Todo bajo `/api`, JSON. Las rutas de docente exigen `Authorization: Bearer
 | `POST /api/agendas` | docente | Crea agenda `{titulo, fecha, inicio, fin, cambio}` → `{id, …}`. |
 | `GET /api/agendas/<id>` | público | Meta + bloques con su reserva. **Para el público, sin `integrantes`**: solo `grupo`. Con clave de docente, completo. |
 | `POST /api/agendas/<id>/reservas` | público | `{bloque, grupo, integrantes}` → 201, o 409 `tomado`, 409 `cerrada`, 404, 400. |
-| `DELETE /api/agendas/<id>/reservas/<bloque>` | docente | Libera un bloque (`<bloque>` va como `1015`, sin los dos puntos). |
+| `DELETE /api/agendas/<id>/reservas/<bloque>` | docente | Cuerpo `{grupo}`. Libera el bloque (`<bloque>` va como `1015`) si sigue siendo de ese grupo; si no, 409 `cambio`. |
 | `PATCH /api/agendas/<id>` | docente | `{estado: "activa"\|"archivada"}`. |
 | `DELETE /api/agendas/<id>` | docente | Borra la agenda y sus reservas. |
 
@@ -176,8 +180,8 @@ Interfaz del store (la misma en memoria y Redis):
 ## Pruebas (`node --test`)
 
 1. **Carrera**: 20 `reservar` simultáneos al mismo bloque → exactamente 1 éxito
-   y 19 `tomado`. Contra el store de memoria y, si hay credenciales en el
-   entorno, contra Redis real.
+   y 19 `tomado`. Contra el store de memoria, el Redis emulado y, solo con
+   `REDIS_PRUEBAS=1`, contra Redis real.
 2. **Bloques**: 10:00–12:00 con cambio 0 → 8 bloques; con cambio 2 → 7
    bloques (10:00, 10:17 … 11:42, último termina 11:57); 10:00–10:32 con
    cambio 2 → 2 bloques exactos (sin cambio tras el último); fin ≤ inicio →
@@ -190,6 +194,9 @@ Interfaz del store (la misma en memoria y Redis):
    inexistente → 400.
 6. **Persistencia**: ninguna escritura del store-redis fija TTL (se revisa la
    forma de los comandos enviados).
+7. **Integridad** (auditoría 2026-12-01): cada escritura envía un solo comando;
+   no se reserva en una agenda cerrada o borrada; una liberación atrasada no borra
+   al grupo que entró después; si Redis no responde, no queda el nombre tomado.
 
 Verificación manual antes de dar por terminado: crear una agenda en producción,
 reservar desde dos teléfonos el mismo bloque a la vez, liberar desde el panel,

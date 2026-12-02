@@ -1,0 +1,28 @@
+{
+  "entorno": "localhost:3017, memoria, personas ficticias",
+  "navegador": "In-app browser",
+  "fecha": "2026-12-01",
+  "agenda": "qhzj22",
+  "flujos": {
+    "login": "correcto",
+    "crear": "correcto, 3 bloques de 15 minutos con cambio 2",
+    "reservar": "correcto, marca Tu grupo y oculta más reservas",
+    "cerrar": "correcto secuencialmente",
+    "reabrir": "correcto",
+    "liberar": "correcto secuencialmente, permite reservar otra vez"
+  },
+  "movil": {
+    "width": 390,
+    "height": 844,
+    "scrollWidth": 390
+  },
+  "foco": {
+    "antes": "segundo botón Reservar",
+    "despuesDelSondeo": "BODY"
+  },
+  "dialogo": {
+    "ariaLabel": null,
+    "ariaLabelledby": null
+  },
+  "limites": "Sin VoiceOver completo, Safari/Firefox, teléfono físico ni inspección de producción"
+}

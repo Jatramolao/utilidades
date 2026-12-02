@@ -1,0 +1,104 @@
+
+> orden-alumnos@1.0.0 test
+> node --test test/*.test.js
+
+✔ acepta solo el encabezado Bearer con la clave exacta (2.32625ms)
+✔ sin clave configurada nadie es docente (0.221208ms)
+✔ convierte horas y minutos en ambos sentidos (0.50225ms)
+✔ sin cambio, dos horas dan 8 bloques (0.583083ms)
+✔ con 2 minutos de cambio, dos horas dan 7 bloques (0.381917ms)
+✔ no se agrega cambio después del último bloque (0.07175ms)
+✔ rechaza rangos imposibles (0.0935ms)
+✔ rechaza un cambio fuera de 0 a 10 o no entero (0.056584ms)
+✔ admite hasta 40 bloques (0.06625ms)
+✔ camino normal: el del servidor local (2.767875ms)
+✔ camino reescrito: el que entrega Vercel (1.210708ms)
+✔ el parámetro de la reescritura no se cuela en la consulta (0.268ms)
+✔ conserva la consulta real en el camino normal (0.214084ms)
+✔ tolera barras de más y caminos vacíos (0.26575ms)
+✔ no se traga un segmento llamado "api" que venga después (0.140666ms)
+✔ la palabra eliminada viaja codificada y llega entera (0.168583ms)
+✔ la fecha se muestra en castellano con día de la semana (0.504416ms)
+✔ un rango de horas se escribe con "a", sin guiones largos (0.092875ms)
+✔ genera ids de 6 caracteres sin letras ambiguas (5.085542ms)
+✔ reconoce ids inválidos (0.759833ms)
+✔ el cuerpo GF(256) usa el polinomio del estándar QR (0.770666ms)
+✔ logaritmo y exponencial son inversos (0.0995ms)
+✔ la multiplicación se comporta como multiplicación (0.246417ms)
+✔ el polinomio generador tiene el grado pedido y es mónico (0.580917ms)
+✔ la palabra de código resultante es divisible por el generador (0.484417ms)
+✔ los bits de formato coinciden con la tabla del estándar (0.079083ms)
+✔ cada máscara produce un formato distinto de 15 bits (0.112792ms)
+✔ elige la versión más chica que alcanza (11.344583ms)
+✔ una URL de sala real cabe holgadamente (1.340458ms)
+✔ avisa cuando el texto no cabe (0.714667ms)
+✔ los tres buscadores están donde corresponde (1.568667ms)
+✔ los separadores alrededor del buscador quedan claros (0.72425ms)
+✔ los patrones de sincronía alternan (1.616166ms)
+✔ el módulo oscuro fijo está oscuro (0.474291ms)
+✔ el patrón de alineación existe desde la versión 2 (0.419667ms)
+✔ la matriz es cuadrada y determinista (1.369417ms)
+✔ textos distintos dan matrices distintas (1.609125ms)
+✔ el SVG incluye la zona de silencio y escala solo (0.446958ms)
+✔ el SVG dibuja tantos módulos como oscuros tiene la matriz (1.260958ms)
+✔ crear y listar exigen la clave de docente (3.306ms)
+✔ sin DOCENTE_CLAVE configurada el panel responde 500 con explicación (0.5705ms)
+✔ crear agenda devuelve su resumen y aparece en la lista (2.477292ms)
+✔ crear agenda inválida da 400 (0.124625ms)
+✔ la lista va ordenada por fecha y hora y cuenta los tomados (8.749625ms)
+✔ el GET público muestra grupos pero no integrantes (0.40225ms)
+✔ 20 grupos al mismo bloque: un 201 y diecinueve 409 tomado (0.522459ms)
+✔ reservar responde la hora del bloque (0.128417ms)
+✔ reservar un bloque que no existe en la agenda da 400 (0.118792ms)
+✔ una agenda archivada no acepta reservas (0.254375ms)
+✔ PATCH con un estado desconocido da 400 (0.096833ms)
+✔ solo el docente libera, y el bloque queda libre (0.187125ms)
+✔ las agendas no se mezclan (0.136834ms)
+✔ borrar exige clave y deja la agenda inexistente (0.115ms)
+✔ ids mal formados y rutas desconocidas dan 404 (0.048834ms)
+✔ métodos no previstos dan 405 (0.080458ms)
+✔ un grupo no puede reservar un segundo bloque, aunque escriba distinto su nombre (0.629667ms)
+✔ si el docente libera el bloque, el grupo puede reservar otro (0.187541ms)
+✔ la clave interna del grupo no se expone en la API (0.157542ms)
+✔ memoria: crea, lee y lista agendas (1.337375ms)
+✔ memoria: 20 reservas simultáneas al mismo bloque, gana una (0.278833ms)
+✔ memoria: las agendas no se mezclan (0.139292ms)
+✔ memoria: libera, cambia estado y borra (0.198459ms)
+✔ memoria: un mismo grupo no toma dos bloques (0.147875ms)
+✔ memoria: el mismo grupo en dos bloques a la vez, gana uno (0.119458ms)
+✔ memoria: si el bloque estaba tomado, el nombre no queda gastado (0.1105ms)
+✔ memoria: liberar un bloque libera también el nombre del grupo (0.105666ms)
+✔ acepta los nombres de Upstash y los KV_ de la integración de Vercel (0.4885ms)
+✔ sin credenciales explica qué buscó (0.224208ms)
+✔ redis emulado: crea, lee y lista agendas (0.817708ms)
+✔ redis emulado: 20 reservas simultáneas al mismo bloque, gana una (0.894542ms)
+✔ redis emulado: las agendas no se mezclan (0.388ms)
+✔ redis emulado: libera, cambia estado y borra (0.279666ms)
+✔ redis emulado: un mismo grupo no toma dos bloques (0.168125ms)
+✔ redis emulado: el mismo grupo en dos bloques a la vez, gana uno (0.145625ms)
+✔ redis emulado: si el bloque estaba tomado, el nombre no queda gastado (0.169ms)
+✔ redis emulado: liberar un bloque libera también el nombre del grupo (0.175625ms)
+✔ las claves llevan el prefijo agenda: y nada vence (0.275833ms)
+﹣ redis real: crea, lee y lista agendas (0.032916ms) # sin credenciales de Redis en el entorno
+﹣ redis real: 20 reservas simultáneas al mismo bloque, gana una (0.024458ms) # sin credenciales de Redis en el entorno
+﹣ redis real: las agendas no se mezclan (0.176ms) # sin credenciales de Redis en el entorno
+﹣ redis real: libera, cambia estado y borra (0.019083ms) # sin credenciales de Redis en el entorno
+﹣ redis real: un mismo grupo no toma dos bloques (0.025709ms) # sin credenciales de Redis en el entorno
+﹣ redis real: el mismo grupo en dos bloques a la vez, gana uno (0.012167ms) # sin credenciales de Redis en el entorno
+﹣ redis real: si el bloque estaba tomado, el nombre no queda gastado (0.01175ms) # sin credenciales de Redis en el entorno
+﹣ redis real: liberar un bloque libera también el nombre del grupo (0.011583ms) # sin credenciales de Redis en el entorno
+✔ una agenda válida sale limpia y con sus bloques (1.913417ms)
+✔ el cambio por defecto es 2 y acepta texto numérico (0.131417ms)
+✔ rechaza agendas incompletas o inválidas (0.105ms)
+✔ una reserva válida se recorta (0.35ms)
+✔ rechaza reservas incompletas o largas (0.07675ms)
+✔ rechaza valores que no son texto (arreglos de un elemento) (0.059792ms)
+✔ el nombre del grupo se compara sin mayúsculas, tildes, espacios ni signos (0.895042ms)
+ℹ tests 92
+ℹ suites 0
+ℹ pass 84
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 8
+ℹ todo 0
+ℹ duration_ms 217.195792

@@ -1,0 +1,34 @@
+{
+  "modo": "Emulador, datos ficticios, sin red",
+  "reproducciones": 7,
+  "resultados": [
+    {
+      "caso": "H01: escritura parcial",
+      "observado": "Grupo bloqueado como repetido sin ocupar ningún bloque; Liberar no lo repara"
+    },
+    {
+      "caso": "H02: liberar concurrentemente",
+      "observado": "La liberación atrasada elimina la reserva nueva B y deja su nombre bloqueado"
+    },
+    {
+      "caso": "H03: reservar frente a cerrar",
+      "observado": "201 y escritura posterior al cierre completado"
+    },
+    {
+      "caso": "H03: reservar frente a borrar",
+      "observado": "201 tras borrar: los datos de integrantes reaparecen en claves huérfanas"
+    },
+    {
+      "caso": "H04: creación parcial",
+      "observado": "La agenda existe pero no figura en el panel docente"
+    },
+    {
+      "caso": "H05/H07: abuso de API",
+      "observado": "30 claves erróneas sin 429; una persona puede ocupar todos los bloques con nombres distintos"
+    },
+    {
+      "caso": "H09: credencial revocada en detalle",
+      "observado": "200 con vista pública; el cliente no ejecuta su recuperación de 401"
+    }
+  ]
+}

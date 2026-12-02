@@ -1,0 +1,42 @@
+[
+  {
+    "caso": "Crear agenda HTTP",
+    "status": 201,
+    "bloques": 7
+  },
+  {
+    "caso": "20 reservas HTTP al mismo bloque",
+    "exitos": 1,
+    "conflictos": 19
+  },
+  {
+    "caso": "Privacidad integrantes y caché",
+    "publicoSinIntegrantes": true,
+    "docenteConIntegrantes": true,
+    "cache": "no-store"
+  },
+  {
+    "caso": "5 cuerpos inválidos HTTP",
+    "resultado": "Todos 400"
+  },
+  {
+    "caso": "Permisos y agenda cerrada",
+    "borrarSinClave": 401,
+    "reservaArchivada": 409
+  },
+  {
+    "caso": "5 rutas internas del servidor local",
+    "resultado": "Todas 404"
+  },
+  {
+    "caso": "Cabeceras locales",
+    "csp": null,
+    "frameOptions": null,
+    "nosniff": null,
+    "nota": "No acredita cabeceras del despliegue Vercel"
+  },
+  {
+    "caso": "Borrado HTTP de agenda ficticia",
+    "resultado": "200 y luego 404"
+  }
+]

@@ -1,15 +1,11 @@
 /**
  * Resolución del camino de la petición.
  *
- * Existe por un fallo concreto en producción: el catch-all por nombre de
- * archivo de Vercel (`api/[...ruta].js`) resolvía `/api/sala` pero devolvía un
- * NOT_FOUND de plataforma en `/api/sala/ABCD`. Es decir, matcheaba un segmento
- * y no dos, así que la app publicada podía crear salas y nada más.
- *
- * La solución fue dejar de depender de ese enrutado implícito: `vercel.json`
- * reescribe `/api/(.*)` a una función única pasando el camino en el parámetro
- * `ruta`. Aquí se acepta esa forma y también el camino normal de la URL, que es
- * el que usa el servidor local — así los dos entornos comparten handler.
+ * El catch-all por nombre de archivo de Vercel (`api/[...ruta].js`) resuelve un
+ * segmento pero no dos (`/api/agendas` sí, `/api/agendas/abc234` no). Por eso
+ * `vercel.json` reescribe `/api/(.*)` a una función única pasando el camino en el
+ * parámetro `ruta`. Aquí se acepta esa forma y también el camino normal de la URL,
+ * que es el que usa el servidor local: así los dos entornos comparten handler.
  */
 
 export const PARAM_RUTA = 'ruta';
