@@ -45,6 +45,13 @@ export function crearRedisFalso() {
       llamar('SADD', indice, id);
       return 1;
     }],
+    [SCRIPTS.actualizar, ([meta], [leida, nueva]) => {
+      const actual = llamar('GET', meta);
+      if (actual == null) return 'no-existe';
+      if (actual !== leida) return 'cambio';
+      llamar('SET', meta, nueva);
+      return 'ok';
+    }],
     [SCRIPTS.borrar, ([meta, reservas, grupos, indice], [id]) => {
       llamar('DEL', meta, reservas, grupos);
       llamar('SREM', indice, id);

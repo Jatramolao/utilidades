@@ -100,10 +100,16 @@ export function probarContrato(nombre, crear, opciones = {}) {
     assert.equal(await store.liberar(meta.id, '10:17', ''), 'liberado', 'reserva antigua sin clave');
     assert.equal(await store.liberar(meta.id, '10:17', ''), 'libre');
 
-    const archivada = await store.cambiarEstado(meta.id, 'archivada');
+    const archivada = await store.actualizarAgenda(meta.id, { estado: 'archivada' });
     assert.equal(archivada.estado, 'archivada');
     assert.equal((await store.leerAgenda(meta.id)).estado, 'archivada');
-    assert.equal(await store.cambiarEstado('nohayy', 'activa'), null);
+    assert.equal(await store.actualizarAgenda('nohayy', { estado: 'activa' }), null);
+
+    const editada = await store.actualizarAgenda(meta.id, { titulo: 'Nuevo título', fecha: '2027-01-05' });
+    assert.equal(editada.titulo, 'Nuevo título');
+    const leida = await store.leerAgenda(meta.id);
+    assert.deepEqual([leida.titulo, leida.fecha, leida.estado, leida.bloques],
+      ['Nuevo título', '2027-01-05', 'archivada', meta.bloques]);
 
     await store.borrarAgenda(meta.id);
     assert.equal(await store.leerAgenda(meta.id), null);
@@ -168,7 +174,7 @@ export function probarContrato(nombre, crear, opciones = {}) {
     await conLimpieza(store, async (nueva) => {
       const meta = nueva();
       await store.crearAgenda(meta);
-      await store.cambiarEstado(meta.id, 'archivada');
+      await store.actualizarAgenda(meta.id, { estado: 'archivada' });
       const r = await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
       assert.deepEqual(r, { ok: false, motivo: 'cerrada' });
       assert.deepEqual(await store.leerReservas(meta.id), {});

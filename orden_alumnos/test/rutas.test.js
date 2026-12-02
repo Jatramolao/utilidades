@@ -129,6 +129,35 @@ test('PATCH con un estado desconocido da 400', async () => {
   assert.equal((await pedir('PATCH', `agendas/${id}`, { cuerpo: { estado: 'x' }, con: CLAVE })).estado, 400);
 });
 
+test('el docente edita título y fecha; las reservas y el horario no cambian', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  await reservar(pedir, id, '10:17');
+  const r = await pedir('PATCH', `agendas/${id}`, { cuerpo: { titulo: 'Taller III', fecha: '2026-12-10' }, con: CLAVE });
+  assert.equal(r.estado, 200);
+  assert.equal(r.cuerpo.titulo, 'Taller III');
+  assert.equal(r.cuerpo.tomados, 1);
+  const vista = (await pedir('GET', `agendas/${id}`)).cuerpo;
+  assert.equal(vista.titulo, 'Taller III');
+  assert.equal(vista.fecha, '2026-12-10');
+  assert.equal(vista.inicio, '10:00');
+  assert.equal(vista.estado, 'activa');
+  assert.equal(vista.bloques[1].grupo, 'Los Lentes');
+});
+
+test('editar el horario, un título vacío o sin clave no cambia nada', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  const editar = (cuerpo, con = CLAVE) => pedir('PATCH', `agendas/${id}`, { cuerpo, con });
+  assert.equal((await editar({ inicio: '11:00' })).estado, 400);
+  assert.equal((await editar({ titulo: '' })).estado, 400);
+  assert.equal((await editar({ titulo: 'Otro' }, null)).estado, 401);
+  assert.equal((await pedir('PATCH', 'agendas/nohayy', { cuerpo: { titulo: 'Otro' }, con: CLAVE })).estado, 404);
+  const vista = (await pedir('GET', `agendas/${id}`)).cuerpo;
+  assert.equal(vista.titulo, NUEVA.titulo);
+  assert.equal(vista.inicio, '10:00');
+});
+
 test('solo el docente libera, y el bloque queda libre', async () => {
   const { pedir } = montar();
   const id = await crearAgenda(pedir);

@@ -101,12 +101,17 @@ export function crearStoreRedis({ entorno = process.env, fetch: pedir = globalTh
       return comando('EVAL', SCRIPTS.liberar, 2, K.reservas(id), K.grupos(id), bloque, clave ?? '');
     },
 
-    async cambiarEstado(id, estado) {
-      const meta = await leerAgenda(id);
-      if (!meta) return null;
-      meta.estado = estado;
-      await comando('SET', K.meta(id), JSON.stringify(meta), 'XX');
-      return meta;
+    // cambios: algunos de {titulo, fecha, estado}. Devuelve la agenda nueva o null si no existe.
+    async actualizarAgenda(id, cambios) {
+      for (let intento = 0; intento < 5; intento++) {
+        const leida = await comando('GET', K.meta(id));
+        if (!leida) return null;
+        const meta = { ...JSON.parse(leida), ...cambios };
+        const r = await comando('EVAL', SCRIPTS.actualizar, 1, K.meta(id), leida, JSON.stringify(meta));
+        if (r === 'ok') return meta;
+        if (r === 'no-existe') return null;
+      }
+      throw new Error('La agenda cambió varias veces seguidas; intenta de nuevo');
     },
 
     async borrarAgenda(id) {

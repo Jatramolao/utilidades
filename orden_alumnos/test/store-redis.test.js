@@ -44,7 +44,7 @@ test('las claves llevan el prefijo agenda: y nada vence', async () => {
   const meta = metaDePrueba();
   await store.crearAgenda(meta);
   await store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' });
-  await store.cambiarEstado(meta.id, 'archivada');
+  await store.actualizarAgenda(meta.id, { estado: 'archivada' });
   await store.listarAgendas();
   await store.liberar(meta.id, '10:00', 'g');
   await store.borrarAgenda(meta.id);
@@ -59,14 +59,17 @@ test('H01/H04: cada escritura es un solo EVAL, así no puede quedar a medias', a
     ['crear', () => store.crearAgenda(meta)],
     ['reservar', () => store.reservar(meta.id, '10:00', { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' })],
     ['liberar', () => store.liberar(meta.id, '10:00', 'g')],
+    ['editar', () => store.actualizarAgenda(meta.id, { titulo: 'Otro' })],
     ['borrar', () => store.borrarAgenda(meta.id)],
   ];
   for (const [nombre, paso] of pasos) {
     const antes = falso.comandos.length;
     await paso();
     const enviados = falso.comandos.slice(antes);
-    assert.equal(enviados.length, 1, `${nombre} envió ${enviados.length} comandos`);
-    assert.equal(enviados[0][0], 'EVAL', nombre);
+    // editar lee primero y escribe con un EVAL que solo escribe si nadie cambió la agenda entremedio
+    const escrituras = enviados.filter(([cmd]) => cmd !== 'GET');
+    assert.equal(escrituras.length, 1, `${nombre} envió ${escrituras.length} escrituras`);
+    assert.equal(escrituras[0][0], 'EVAL', nombre);
   }
 });
 
@@ -107,4 +110,28 @@ test('un nombre de grupo huérfano (sin reserva en su bloque) se ignora y se sob
   const datos = { grupo: 'G', integrantes: 'x', creada: 'ahora', clave: 'g' };
   assert.deepEqual(await store.reservar(meta.id, '10:17', datos), { ok: true });
   assert.deepEqual(await store.reservar(meta.id, '10:00', datos), { ok: false, motivo: 'repetido', bloque: '10:17' });
+});
+
+test('editar no pisa un cierre que ocurre entre la lectura y la escritura', async () => {
+  const falso = crearRedisFalso();
+  let colarse = null;
+  const fetch = async (url, opciones) => {
+    const respuesta = await falso.fetch(url, opciones);
+    const [cmd] = JSON.parse(opciones.body);
+    if (cmd === 'GET' && colarse) {
+      const paso = colarse;
+      colarse = null;
+      await paso();
+    }
+    return respuesta;
+  };
+  const store = crearStoreRedis({ entorno: {}, ...CRED, fetch });
+  const meta = metaDePrueba();
+  await store.crearAgenda(meta);
+  colarse = () => store.actualizarAgenda(meta.id, { estado: 'archivada' });
+  const editada = await store.actualizarAgenda(meta.id, { titulo: 'Taller III' });
+  assert.equal(editada.estado, 'archivada');
+  const leida = await store.leerAgenda(meta.id);
+  assert.equal(leida.titulo, 'Taller III');
+  assert.equal(leida.estado, 'archivada');
 });

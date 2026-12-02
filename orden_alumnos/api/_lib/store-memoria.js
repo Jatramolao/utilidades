@@ -61,10 +61,10 @@ export function crearStoreMemoria() {
       }
       return 'distinto';
     },
-    async cambiarEstado(id, estado) {
+    async actualizarAgenda(id, cambios) {
       const meta = metas.get(id);
       if (!meta) return null;
-      meta.estado = estado;
+      Object.assign(meta, copia(cambios));
       return copia(meta);
     },
     async borrarAgenda(id) {

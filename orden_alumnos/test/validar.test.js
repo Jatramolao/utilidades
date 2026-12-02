@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validarNuevaAgenda, validarReserva, claveGrupo } from '../api/_lib/validar.js';
+import { validarNuevaAgenda, validarCambios, validarReserva, claveGrupo } from '../api/_lib/validar.js';
 
 const BUENA = { titulo: '  Taller   II ', fecha: '2026-12-03', inicio: '10:00', fin: '12:00', cambio: 2 };
 
@@ -54,4 +54,21 @@ test('el nombre del grupo se compara sin mayúsculas, tildes, espacios ni signos
   }
   assert.notEqual(claveGrupo('Grupo 1'), claveGrupo('Grupo 2'));
   assert.equal(claveGrupo('¡¡!!'), '¡¡!!', 'si no hay letras ni números, se usa el texto tal cual');
+});
+
+test('los cambios aceptan título, fecha y estado, limpios', () => {
+  assert.deepEqual(validarCambios({ titulo: '  Taller   III ', fecha: '2026-12-10' }).cambios,
+    { titulo: 'Taller III', fecha: '2026-12-10' });
+  assert.deepEqual(validarCambios({ estado: 'archivada' }).cambios, { estado: 'archivada' });
+});
+
+test('los cambios rechazan el horario, campos vacíos o inválidos', () => {
+  assert.match(validarCambios({ inicio: '11:00' }).error, /título, la fecha o el estado/);
+  assert.ok(validarCambios({ titulo: 'Nuevo', bloques: [] }).error);
+  assert.ok(validarCambios({}).error);
+  assert.ok(validarCambios(null).error);
+  assert.ok(validarCambios({ titulo: '   ' }).error);
+  assert.ok(validarCambios({ titulo: 'x'.repeat(81) }).error);
+  assert.ok(validarCambios({ fecha: '2026-02-30' }).error);
+  assert.ok(validarCambios({ estado: 'x' }).error);
 });

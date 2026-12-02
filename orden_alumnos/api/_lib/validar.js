@@ -52,6 +52,34 @@ export function validarNuevaAgenda(cuerpo) {
   };
 }
 
+const EDITABLES = ['titulo', 'fecha', 'estado'];
+const ESTADOS = ['activa', 'archivada'];
+
+/** Lo que el docente puede cambiar de una agenda ya creada. El horario no: movería los lugares reservados. */
+export function validarCambios(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) return { error: 'Faltan los cambios' };
+  const campos = Object.keys(cuerpo);
+  if (campos.length === 0) return { error: 'Faltan los cambios' };
+  if (campos.some((c) => !EDITABLES.includes(c))) {
+    return { error: 'Solo se pueden cambiar el título, la fecha o el estado' };
+  }
+  const cambios = {};
+  if ('titulo' in cuerpo) {
+    const titulo = texto(cuerpo.titulo, MAX_TITULO, 'el título');
+    if (titulo.error) return titulo;
+    cambios.titulo = titulo.valor;
+  }
+  if ('fecha' in cuerpo) {
+    if (!fechaValida(cuerpo.fecha)) return { error: 'Fecha inválida' };
+    cambios.fecha = cuerpo.fecha;
+  }
+  if ('estado' in cuerpo) {
+    if (!ESTADOS.includes(cuerpo.estado)) return { error: 'Estado inválido' };
+    cambios.estado = cuerpo.estado;
+  }
+  return { cambios };
+}
+
 export function validarReserva(cuerpo) {
   if (!cuerpo || typeof cuerpo !== 'object') return { error: 'Faltan los datos de la reserva' };
   if (typeof cuerpo.bloque !== 'string' || aMinutos(cuerpo.bloque) === null) return { error: 'Bloque inválido' };

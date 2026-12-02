@@ -257,6 +257,7 @@ async function cargarDetalle(id) {
   if (r.estado === 404) {
     agenda = null;
     firmaDetalle = '';
+    mostrarEdicion(false);
     $('#detalle-titulo').textContent = 'Esta agenda no existe';
     $('#detalle-sub').textContent = '';
     vaciar($('#detalle-bloques'));
@@ -302,6 +303,43 @@ $('#copiar').addEventListener('click', async () => {
     avisar($('#aviso-detalle'), 'Lista copiada.');
   } catch {
     prompt('Copia la lista:', texto);
+  }
+});
+
+const formEditar = $('#form-editar');
+
+function mostrarEdicion(abierto) {
+  formEditar.hidden = !abierto;
+  $('#editar').hidden = abierto;
+  escribir($('#error-editar'), '');
+}
+
+$('#editar').addEventListener('click', () => {
+  if (!agenda) return;
+  avisar($('#aviso-detalle'), '');
+  formEditar.titulo.value = agenda.titulo;
+  formEditar.fecha.value = agenda.fecha;
+  mostrarEdicion(true);
+  formEditar.titulo.focus();
+});
+$('#cancelar-editar').addEventListener('click', () => mostrarEdicion(false));
+
+formEditar.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  if (!agenda) return;
+  const id = agenda.id;
+  const boton = formEditar.querySelector('[type=submit]');
+  boton.disabled = true;
+  try {
+    const cambios = { titulo: formEditar.titulo.value, fecha: formEditar.fecha.value };
+    const r = await accion(() => api('PATCH', `agendas/${id}`, cambios), $('#error-editar'));
+    if (r) {
+      mostrarEdicion(false);
+      await cargarDetalle(id);
+      avisar($('#aviso-detalle'), 'Cambios guardados.');
+    }
+  } finally {
+    boton.disabled = false;
   }
 });
 
@@ -361,6 +399,7 @@ function enrutar() {
     $('#detalle-cerrada').hidden = true;
     vaciar($('#detalle-bloques'));
     $('#qr').classList.remove('qr-grande');
+    mostrarEdicion(false);
     if (!ID_VALIDO.test(id)) {
       $('#detalle-titulo').textContent = 'Esta agenda no existe';
       $('#qr').innerHTML = '';

@@ -5,18 +5,16 @@
  *   GET    /agendas                      docente  lista con tomados/total
  *   POST   /agendas                      docente  crea
  *   GET    /agendas/<id>                 público  bloques con grupo (docente: + integrantes)
- *   PATCH  /agendas/<id>                 docente  {estado: activa|archivada}
+ *   PATCH  /agendas/<id>                 docente  algunos de {titulo, fecha, estado: activa|archivada}
  *   DELETE /agendas/<id>                 docente  borra agenda y reservas
  *   POST   /agendas/<id>/reservas        público  {bloque, grupo, integrantes}; un bloque por grupo
  *   DELETE /agendas/<id>/reservas/<HHMM> docente  {grupo}: libera si el bloque sigue siendo de ese grupo
  */
 
-import { validarNuevaAgenda, validarReserva, claveGrupo } from './validar.js';
+import { validarNuevaAgenda, validarCambios, validarReserva, claveGrupo } from './validar.js';
 import { generarId, esIdValido } from './ids.js';
 import { esDocente } from './auth.js';
 import { finDeBloque } from '../../js/bloques.js';
-
-const ESTADOS = ['activa', 'archivada'];
 
 const ok = (estado, cuerpo) => ({ estado, cuerpo });
 const fallo = (estado, error, codigo) => ({ estado, cuerpo: codigo ? { error, codigo } : { error } });
@@ -77,9 +75,10 @@ async function leer(store, id, completa) {
   return ok(200, vista(meta, await store.leerReservas(id), completa));
 }
 
-async function cambiarEstado(store, id, cuerpo) {
-  if (!ESTADOS.includes(cuerpo?.estado)) return fallo(400, 'Estado inválido');
-  const meta = await store.cambiarEstado(id, cuerpo.estado);
+async function editar(store, id, cuerpo) {
+  const { cambios, error } = validarCambios(cuerpo);
+  if (error) return fallo(400, error);
+  const meta = await store.actualizarAgenda(id, cambios);
   if (!meta) return noExiste();
   return ok(200, resumen(meta, await store.leerReservas(id)));
 }
@@ -165,7 +164,7 @@ export async function manejar({ metodo, segmentos, cuerpo, autorizacion }, { sto
     }
     const negado = exigirDocente();
     if (negado) return negado;
-    if (metodo === 'PATCH') return cambiarEstado(store, id, cuerpo);
+    if (metodo === 'PATCH') return editar(store, id, cuerpo);
     if (metodo === 'DELETE') return borrar(store, id);
     return noPermitido();
   }

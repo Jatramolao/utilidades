@@ -60,6 +60,19 @@
       <a class="volver" href="#">← Todas las agendas</a>
       <h1 id="detalle-titulo"></h1>
       <p id="detalle-sub" class="nota"></p>
+      <form id="form-editar" class="tarjeta" hidden>
+        <h2>Editar agenda</h2>
+        <label for="editar-titulo">Título</label>
+        <input id="editar-titulo" name="titulo" maxlength="80" required>
+        <label for="editar-fecha">Fecha</label>
+        <input id="editar-fecha" name="fecha" type="date" required>
+        <p class="ayuda">El horario no se cambia: movería los lugares que ya están reservados.</p>
+        <p id="error-editar" class="nota" aria-live="polite"></p>
+        <div class="fila-acciones">
+          <button type="submit">Guardar</button>
+          <button id="cancelar-editar" class="secundario" type="button">Cancelar</button>
+        </div>
+      </form>
       <p id="detalle-cerrada" class="aviso" hidden>Inscripciones cerradas. Los alumnos ven la lista, pero no pueden reservar.</p>
 
       <div class="compartir">
@@ -74,6 +87,7 @@
 
       <div class="fila-acciones acciones-agenda">
         <button id="copiar" type="button">Copiar lista</button>
+        <button id="editar" class="secundario" type="button">Editar</button>
         <button id="archivar" class="secundario" type="button"></button>
         <button id="borrar" class="peligro" type="button">Borrar agenda</button>
       </div>

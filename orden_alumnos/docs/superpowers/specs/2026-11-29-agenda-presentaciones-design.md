@@ -136,7 +136,7 @@ Todo bajo `/api`, JSON. Las rutas de docente exigen `Authorization: Bearer
 | `GET /api/agendas/<id>` | público | Meta + bloques con su reserva. **Para el público, sin `integrantes`**: solo `grupo`. Con clave de docente, completo. |
 | `POST /api/agendas/<id>/reservas` | público | `{bloque, grupo, integrantes}` → 201, o 409 `tomado`, 409 `cerrada`, 404, 400. |
 | `DELETE /api/agendas/<id>/reservas/<bloque>` | docente | Cuerpo `{grupo}`. Libera el bloque (`<bloque>` va como `1015`) si sigue siendo de ese grupo; si no, 409 `cambio`. |
-| `PATCH /api/agendas/<id>` | docente | `{estado: "activa"\|"archivada"}`. |
+| `PATCH /api/agendas/<id>` | docente | Algunos de `{titulo, fecha, estado: "activa"\|"archivada"}`. El horario no se edita: movería los lugares reservados; cualquier otro campo da 400. |
 | `DELETE /api/agendas/<id>` | docente | Borra la agenda y sus reservas. |
 
 Validaciones del servidor (no se confía en el cliente): el bloque existe en la
@@ -168,7 +168,7 @@ Interfaz del store (la misma en memoria y Redis):
 `crearAgenda(meta)`, `listarAgendas()`, `leerAgenda(id)`, `leerReservas(id)`,
 `reservar(id, bloque, datos) → {ok: true} | {ok: false, motivo: 'tomado'|'cerrada'|'no-existe'} | {ok: false, motivo: 'repetido', bloque}`,
 `liberar(id, bloque, clave) → 'liberado'|'libre'|'distinto'`,
-`cambiarEstado(id, estado)`, `borrarAgenda(id)`.
+`actualizarAgenda(id, cambios) → meta | null` (en Redis: lee y escribe con un script que solo escribe si la agenda no cambió entremedio; si cambió, vuelve a leer), `borrarAgenda(id)`.
 
 ## Errores
 

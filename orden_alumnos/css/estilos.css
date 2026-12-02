@@ -281,8 +281,8 @@ dialog::backdrop { background: rgb(10 14 12 / .5); }
 /* Vistas del panel y formulario de nueva agenda: aparecen sin saltar. */
 main > section { transition: opacity 180ms var(--salida); }
 @starting-style { main > section { opacity: 0; } }
-#form-nueva { transition: opacity 220ms var(--salida), transform 220ms var(--salida); }
-@starting-style { #form-nueva { opacity: 0; transform: translateY(-6px); } }
+#form-nueva, #form-editar { transition: opacity 220ms var(--salida), transform 220ms var(--salida); }
+@starting-style { #form-nueva, #form-editar { opacity: 0; transform: translateY(-6px); } }
 
 /* Diálogo: entra desde un poco más abajo y más chico; sale más rápido de lo que entra. */
 dialog {

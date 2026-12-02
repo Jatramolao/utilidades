@@ -52,6 +52,16 @@ redis.call('SADD', KEYS[2], ARGV[2])
 return 1
 `,
 
+  // KEYS: meta · ARGV: meta JSON leída, meta JSON nueva
+  // Escribe solo si nadie tocó la agenda desde que se leyó; si cambió, el store vuelve a leer.
+  actualizar: `
+local actual = redis.call('GET', KEYS[1])
+if not actual then return 'no-existe' end
+if actual ~= ARGV[1] then return 'cambio' end
+redis.call('SET', KEYS[1], ARGV[2])
+return 'ok'
+`,
+
   // KEYS: meta, reservas, grupos, índice · ARGV: id
   borrar: `
 redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
