@@ -40,10 +40,11 @@ const TIPOS = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
 };
 
 const PAGINAS = /^(index|docente|a)\.html$/;
-const PUBLICO = /^(js|css)\/[\w\-./]+\.(js|css|svg)$/;
+const PUBLICO = /^(js|css|fonts)\/[\w\-./]+\.(js|css|svg|woff2)$/;
 
 function rutaEstatica(pathname) {
   if (pathname === '/') return '/index.html';

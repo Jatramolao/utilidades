@@ -5,6 +5,15 @@
  * Lo que se toca (links, foco, bordes activos) usa el ciruela; el texto nunca va sobre la parte clara.
  * Rojo ladrillo solo para acciones destructivas y errores. Un solo radio para todo.
  */
+/* Archivo (OFL, fonts/OFL.txt): un solo archivo variable con peso 100–900 y ancho 62–125. */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-variable.woff2") format("woff2-variations"), url("/fonts/archivo-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --beni-1: #552438;
   --beni-2: #BE4155;
@@ -24,6 +33,9 @@
   --acento-suave: #f8e3d8;
   --peligro: #9b2c1f;
   --peligro-suave: #f8e1dc;
+  --texto-fuente: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Rótulo: Archivo en su ancho máximo y peso negro, siempre en mayúsculas. */
+  --rotulo: 900 1em/1 "Archivo", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --radio: 10px;
   --rapido: 140ms cubic-bezier(.2, .8, .2, 1);
@@ -61,7 +73,7 @@ body {
       transparent 420px) no-repeat,
     var(--fondo);
   color: var(--texto);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16px/1.5 var(--texto-fuente);
   -webkit-font-smoothing: antialiased;
   /* Barra del degradado arriba de todo, como el canto de una muestra de color. */
   border-top: 6px solid var(--beni-2);
@@ -69,7 +81,14 @@ body {
 }
 .contenedor { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
 h1 {
-  font-size: 1.9rem; line-height: 1.15; letter-spacing: -.025em; font-weight: 750; margin: 0 0 6px;
+  font: var(--rotulo);
+  font-stretch: 125%;
+  font-size: clamp(1.55rem, 5.2vw, 2.4rem);
+  line-height: .98;
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  margin: 0 0 10px;
   /* Título con el tramo oscuro del degradado; padding-bottom evita cortar los descendentes. */
   background: var(--beni-tinta);
   -webkit-background-clip: text; background-clip: text;
@@ -78,7 +97,14 @@ h1 {
   width: fit-content; max-width: 100%;
 }
 @media (forced-colors: active) { h1 { color: CanvasText; background: none; } }
-h2 { font-size: 1.1rem; margin: 32px 0 12px; }
+h2 {
+  font: var(--rotulo);
+  font-stretch: 125%;
+  font-size: 1rem;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  margin: 36px 0 14px;
+}
 .nota { color: var(--suave); margin: 4px 0; }
 .error { color: var(--peligro); }
 [hidden] { display: none !important; }
@@ -93,7 +119,9 @@ a:hover { color: var(--acento-fuerte); text-decoration-thickness: 2px; }
 /* Botones: primario (relleno), secundario (borde), peligro (borde rojo). Misma forma y altura. */
 button, .boton {
   font: inherit;
-  font-weight: 600;
+  font-weight: 650;
+  font-stretch: 112%;
+  letter-spacing: .01em;
   border: 1px solid var(--acento);
   border-radius: var(--radio);
   min-height: 44px;
@@ -172,7 +200,7 @@ a.tarjeta:hover { border-color: var(--acento); color: inherit; }
 /* Las agendas del panel llevan el canto del degradado a la izquierda. */
 a.tarjeta { position: relative; overflow: hidden; padding-left: 22px; }
 a.tarjeta::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--benibana); }
-.tarjeta strong { display: block; font-size: 1.05rem; }
+.tarjeta strong { display: block; font-size: 1.08rem; font-weight: 700; font-stretch: 112%; }
 .tarjeta span { display: block; color: var(--suave); }
 .tarjeta h2 { margin-top: 0; }
 
@@ -224,9 +252,9 @@ details[open] summary { margin-bottom: 8px; }
 .bloque.mio { border: 2px solid var(--acento); }
 /* El lugar es lo primero que se lee: número grande, del ancho de una columna fija. */
 .lugar {
-  font-family: var(--mono);
-  font-size: 1.5rem;
-  font-weight: 600;
+  font: var(--rotulo);
+  font-stretch: 125%;
+  font-size: 1.6rem;
   line-height: 1;
   min-width: 2.5rem;
   font-variant-numeric: tabular-nums;
