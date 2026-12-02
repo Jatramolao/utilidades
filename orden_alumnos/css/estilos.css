@@ -34,6 +34,7 @@
   --acento-suave: #e1ece2;
   --peligro: #a3362b;
   --peligro-suave: #f6e4e1;
+  --trama-color: color-mix(in srgb, var(--tono-2) 14%, transparent);
   --texto-fuente: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Rótulo: Archivo en su ancho máximo y peso negro, siempre en mayúsculas. */
   --rotulo: 900 1em/1 "Archivo", system-ui, sans-serif;
@@ -58,20 +59,37 @@
     --acento-suave: #1a2f2b;
     --peligro: #f08a7c;
     --peligro-suave: #3a2220;
+    --trama-color: color-mix(in srgb, var(--tono-3) 9%, transparent);
     color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
+/*
+ * Trama: difuminado ordenado (matriz de Bayer 4×4, píxel de 4 px) que se desvanece hacia abajo,
+ * como una placa impresa. css/trama-bayer.svg es solo la máscara; el color sale de --trama-color.
+ */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 480px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--trama-color);
+  -webkit-mask: url("/css/trama-bayer.svg") repeat-x 0 0 / 16px 480px;
+  mask: url("/css/trama-bayer.svg") repeat-x 0 0 / 16px 480px;
+}
+@media (forced-colors: active) { body::before { display: none; } }
 body {
   margin: 0;
   min-height: 100dvh;
+  position: relative;
   /* Un velo del degradado baja desde la barra y se apaga antes del contenido: tiñe, no compite. */
   background:
     linear-gradient(180deg,
-      color-mix(in srgb, var(--tono-2) 16%, transparent) 0,
-      color-mix(in srgb, var(--tono-3) 8%, transparent) 180px,
-      transparent 420px) no-repeat,
+      color-mix(in srgb, var(--tono-2) 10%, transparent) 0,
+      transparent 360px) no-repeat,
     var(--fondo);
   color: var(--texto);
   font: 16px/1.5 var(--texto-fuente);
