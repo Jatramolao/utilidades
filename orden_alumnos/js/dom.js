@@ -22,3 +22,34 @@ export function formatearFecha(iso) {
 
 /** "10:00", "10:15" → "10:00 a 10:15". */
 export const rango = (inicio, fin) => `${inicio} a ${fin}`;
+
+/*
+ * Animación de listas que se redibujan al sondear.
+ * La primera vez las filas entran en cascada (clase "cascada" en la lista).
+ * Después, solo la fila cuyo estado cambió lleva "cambio", para que se note qué se movió
+ * sin que toda la lista parpadee cada pocos segundos.
+ */
+const estadosPrevios = new WeakMap();
+
+/** filas: [{ nodo, clave, estado }]. Reemplaza el contenido de la lista. */
+export function pintarFilas(lista, filas) {
+  const antes = estadosPrevios.get(lista);
+  lista.classList.toggle('cascada', !antes);
+  if (antes) {
+    for (const f of filas) {
+      if (antes.has(f.clave) && antes.get(f.clave) !== f.estado) f.nodo.classList.add('cambio');
+    }
+  }
+  estadosPrevios.set(lista, new Map(filas.map((f) => [f.clave, f.estado])));
+  lista.replaceChildren(...filas.map((f) => f.nodo));
+}
+
+/** La próxima pintada de esta lista vuelve a ser "primera" (se cambió de agenda o de vista). */
+export const olvidarFilas = (lista) => estadosPrevios.delete(lista);
+
+/** Vuelve a disparar la animación de un aviso cuyo texto cambió, aunque ya estuviera visible. */
+export function destacar(nodo) {
+  nodo.classList.remove('avisado');
+  void nodo.offsetWidth; // fuerza el reinicio de la animación
+  nodo.classList.add('avisado');
+}

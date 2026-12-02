@@ -1,5 +1,5 @@
 import { pedir, sondear, leerLocal, guardarLocal, borrarLocal } from './api.js';
-import { el, vaciar, formatearFecha, rango } from './dom.js';
+import { el, vaciar, formatearFecha, rango, pintarFilas, olvidarFilas, destacar } from './dom.js';
 
 const $ = (selector) => document.querySelector(selector);
 const id = (location.pathname.split('/').filter(Boolean)[1] ?? '').toLowerCase();
@@ -57,9 +57,12 @@ function pintar() {
       `Tu grupo, “${mia.grupo}”, ya tiene el bloque de ${rango(bloqueMio.inicio, bloqueMio.fin)}. ` +
       'Si necesitan cambiarlo, hablen con su docente.';
   }
-  const lista = $('#bloques');
-  vaciar(lista);
-  lista.append(...agenda.bloques.map((b) => filaBloque(b, cerrada || Boolean(bloqueMio))));
+  // El estado de cada fila es quién la tiene: así destella el bloque que otro grupo acaba de tomar.
+  pintarFilas($('#bloques'), agenda.bloques.map((b) => ({
+    nodo: filaBloque(b, cerrada || Boolean(bloqueMio)),
+    clave: b.inicio,
+    estado: `${b.grupo ?? ''}${esMia(b) ? '|mio' : ''}`,
+  })));
 }
 
 let ultimaPeticion = 0;
@@ -69,6 +72,7 @@ function noExiste() {
   $('#titulo').textContent = 'Esta agenda no existe';
   $('#subtitulo').textContent = 'Revisa el link que te compartió tu docente.';
   vaciar($('#bloques'));
+  olvidarFilas($('#bloques'));
 }
 
 async function cargar() {
@@ -131,11 +135,13 @@ form.addEventListener('submit', async (evento) => {
       dialogo.close();
       $('#confirmacion').textContent = `Listo: “${r.datos.grupo}” quedó en el bloque de ${rango(r.datos.bloque, r.datos.fin)}.`;
       $('#confirmacion').hidden = false;
+      destacar($('#confirmacion'));
     } else if (['tomado', 'cerrada', 'repetido'].includes(r.datos?.codigo)) {
       // El formulario no se borra: lo escrito sirve para el próximo bloque.
       dialogo.close();
       $('#aviso-tomado').textContent = r.datos.error;
       $('#aviso-tomado').hidden = false;
+      destacar($('#aviso-tomado'));
     } else {
       $('#error-reserva').textContent = r.datos?.error ?? 'No se pudo reservar';
     }

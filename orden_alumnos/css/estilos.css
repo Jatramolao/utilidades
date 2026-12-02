@@ -17,6 +17,8 @@
   --peligro-suave: #f6e4e1;
   --radio: 10px;
   --rapido: 140ms cubic-bezier(.2, .8, .2, 1);
+  /* Movimiento: salida rápida y frenado suave. Todo bajo 300 ms salvo la celebración de reservar. */
+  --salida: cubic-bezier(.23, 1, .32, 1);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -78,7 +80,7 @@ button, .boton {
 }
 .boton:visited { color: var(--acento-texto); }
 button:hover, .boton:hover { background: var(--acento-fuerte); border-color: var(--acento-fuerte); color: var(--acento-texto); }
-button:active, .boton:active { transform: translateY(1px); }
+button:active, .boton:active { transform: scale(.97); }
 button:disabled { opacity: .6; cursor: progress; transform: none; }
 
 button.secundario { background: transparent; color: var(--texto); border-color: var(--borde); }
@@ -226,7 +228,69 @@ dialog h2 { margin-top: 0; }
 }
 dialog::backdrop { background: rgb(10 14 12 / .5); }
 
+/* ---------------------------------------------------------------------------
+ * Movimiento. Solo opacidad y transform (no mueven el resto de la página).
+ * Cada animación responde a algo: aparece una vista, cambió un bloque, hay un aviso.
+ * ------------------------------------------------------------------------- */
+
+/* Las listas entran en cascada la primera vez; al sondear ya no (ver pintarFilas en dom.js). */
+@keyframes aparecer { from { opacity: 0; transform: translateY(6px); } }
+.cascada > * { animation: aparecer 260ms var(--salida) backwards; }
+.cascada > :nth-child(2) { animation-delay: 35ms; }
+.cascada > :nth-child(3) { animation-delay: 70ms; }
+.cascada > :nth-child(4) { animation-delay: 105ms; }
+.cascada > :nth-child(5) { animation-delay: 140ms; }
+.cascada > :nth-child(6) { animation-delay: 175ms; }
+.cascada > :nth-child(n+7) { animation-delay: 210ms; }
+
+/* Un bloque que cambió de dueño mientras mirabas (otro grupo lo tomó, o se liberó). */
+@keyframes cambiar { from { opacity: .35; transform: scale(.98); } }
+.bloque.cambio, .tarjeta.cambio { animation: cambiar 280ms var(--salida); }
+
+/* Tu reserva quedó: el bloque late una vez con un anillo del acento. Pasa una vez por grupo. */
+@keyframes lograr {
+  0% { transform: scale(.96); box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 45%, transparent); }
+  60% { transform: scale(1.01); }
+  100% { transform: scale(1); box-shadow: 0 0 0 10px color-mix(in srgb, var(--acento) 0%, transparent); }
+}
+.bloque.mio.cambio { animation: lograr 520ms var(--salida); }
+
+/* Avisos: bajan un poco al aparecer. "avisado" lo vuelve a disparar si el texto cambia. */
+.aviso, .error:not(:empty) {
+  transition: opacity 220ms var(--salida), transform 220ms var(--salida);
+}
+@starting-style {
+  .aviso, .error:not(:empty) { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes avisar { from { opacity: 0; transform: translateY(-4px); } }
+.avisado { animation: avisar 240ms var(--salida); }
+
+/* Vistas del panel y formulario de nueva agenda: aparecen sin saltar. */
+main > section { transition: opacity 180ms var(--salida); }
+@starting-style { main > section { opacity: 0; } }
+#form-nueva { transition: opacity 220ms var(--salida), transform 220ms var(--salida); }
+@starting-style { #form-nueva { opacity: 0; transform: translateY(-6px); } }
+
+/* Diálogo: entra desde un poco más abajo y más chico; sale más rápido de lo que entra. */
+dialog {
+  transition:
+    opacity 220ms var(--salida), transform 220ms var(--salida),
+    overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+dialog:not([open]) { opacity: 0; transform: translateY(8px) scale(.97); transition-duration: 140ms; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(8px) scale(.97); } }
+dialog::backdrop { transition: background-color 220ms var(--salida), overlay 220ms allow-discrete, display 220ms allow-discrete; }
+dialog:not([open])::backdrop { background-color: transparent; }
+@starting-style { dialog[open]::backdrop { background-color: transparent; } }
+
+/* QR ampliado para proyectar. */
+@keyframes ampliar { from { opacity: 0; transform: scale(.92); } }
+.qr-grande svg { animation: ampliar 240ms var(--salida); }
+
+/* Movimiento reducido: nada se desplaza ni escala; lo que aparece solo se funde. */
+@keyframes fundir { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  *, *::backdrop { animation-name: fundir !important; animation-delay: 0ms !important; }
   button:active, .boton:active { transform: none; }
 }

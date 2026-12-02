@@ -1,5 +1,5 @@
 import { pedir, sondear, leerClave, guardarClave, borrarClave } from './api.js';
-import { el, vaciar, formatearFecha, rango } from './dom.js';
+import { el, vaciar, formatearFecha, rango, pintarFilas, olvidarFilas, destacar } from './dom.js';
 import { cortarBloques, finDeBloque, CAMBIO_DEFECTO } from './bloques.js';
 import { comoSvg } from './qr.js';
 
@@ -18,9 +18,9 @@ function marcarEstado(r) {
   const salida = $('#estado-panel');
   if (r?.estado === 401) return; // api() ya volvió al login
   salida.hidden = false;
-  if (!r) avisar(salida, 'Sin conexión. Reintentando…', true);
-  else if ((r.estado >= 200 && r.estado < 300) || r.estado === 404) avisar(salida, `Actualizado a las ${HORA.format(new Date())}`);
-  else avisar(salida, `No se pudo actualizar: ${r.datos?.error ?? `error ${r.estado}`}. Reintentando…`, true);
+  if (!r) escribir(salida, 'Sin conexión. Reintentando…', true);
+  else if ((r.estado >= 200 && r.estado < 300) || r.estado === 404) escribir(salida, `Actualizado a las ${HORA.format(new Date())}`);
+  else escribir(salida, `No se pudo actualizar: ${r.datos?.error ?? `error ${r.estado}`}. Reintentando…`, true);
 }
 
 function mostrar(vista) {
@@ -31,9 +31,15 @@ function mostrar(vista) {
 const ID_VALIDO = /^[a-hjkmnp-z2-9]{6}$/; // mismo alfabeto que api/_lib/ids.js
 const SIN_CONEXION = 'Sin conexión. Intenta de nuevo.';
 
-function avisar(salida, texto, esError = false) {
+function escribir(salida, texto, esError = false) {
   salida.textContent = texto;
   salida.classList.toggle('error', esError);
+}
+
+/** Como escribir(), pero el aviso aparece con un movimiento breve: es la respuesta a algo que hizo la docente. */
+function avisar(salida, texto, esError = false) {
+  escribir(salida, texto, esError);
+  if (texto) destacar(salida);
 }
 
 /**
@@ -105,9 +111,13 @@ function tarjetaAgenda(a) {
 }
 
 function pintarAgendas(contenedor, agendas, textoVacio) {
-  vaciar(contenedor);
-  if (agendas.length === 0) contenedor.append(el('p', { class: 'nota' }, textoVacio));
-  else contenedor.append(...agendas.map(tarjetaAgenda));
+  if (agendas.length === 0) {
+    pintarFilas(contenedor, [{ nodo: el('p', { class: 'nota' }, textoVacio), clave: '', estado: '' }]);
+    return;
+  }
+  pintarFilas(contenedor, agendas.map((a) => ({
+    nodo: tarjetaAgenda(a), clave: a.id, estado: `${a.tomados}/${a.total}`,
+  })));
 }
 
 async function cargarLista() {
@@ -230,9 +240,9 @@ function pintarDetalle() {
     `${formatearFecha(a.fecha)}, de ${rango(a.inicio, a.fin)}. ${a.cambio} min de cambio entre grupos.`;
   $('#detalle-cerrada').hidden = a.estado === 'activa';
   $('#archivar').textContent = a.estado === 'activa' ? 'Cerrar inscripciones' : 'Reabrir inscripciones';
-  const lista = $('#detalle-bloques');
-  vaciar(lista);
-  lista.append(...a.bloques.map(filaBloque));
+  pintarFilas($('#detalle-bloques'), a.bloques.map((b) => ({
+    nodo: filaBloque(b), clave: b.inicio, estado: b.grupo ?? '',
+  })));
 }
 
 async function cargarDetalle(id) {
@@ -251,6 +261,7 @@ async function cargarDetalle(id) {
     $('#detalle-titulo').textContent = 'Esta agenda no existe';
     $('#detalle-sub').textContent = '';
     vaciar($('#detalle-bloques'));
+    olvidarFilas($('#detalle-bloques'));
     return;
   }
   if (r.estado !== 200) return;
@@ -288,7 +299,7 @@ $('#copiar').addEventListener('click', async () => {
   const texto = textoLista(agenda);
   try {
     await navigator.clipboard.writeText(texto);
-    $('#aviso-detalle').textContent = 'Lista copiada.';
+    avisar($('#aviso-detalle'), 'Lista copiada.');
   } catch {
     prompt('Copia la lista:', texto);
   }
@@ -334,6 +345,8 @@ function enrutar() {
   detener = null;
   firmaLista = '';
   firmaDetalle = '';
+  // Al entrar a una vista, su lista vuelve a aparecer en cascada.
+  for (const lista of ['#detalle-bloques', '#agendas-activas', '#agendas-archivadas']) olvidarFilas($(lista));
   if (!clave) {
     mostrar('login');
     return;
