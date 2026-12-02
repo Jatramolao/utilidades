@@ -89,10 +89,11 @@ test('H01: si Redis no responde al reservar, no queda el nombre tomado', async (
   );
 });
 
-// Contra Upstash real, solo si hay credenciales en el entorno.
-const hayRedis = (() => {
+// Contra Upstash real solo si se pide con REDIS_PRUEBAS=1 y hay credenciales.
+// Nunca con la base de producción sin acordarlo: las pruebas crean y borran agendas.
+const hayRedis = process.env.REDIS_PRUEBAS === '1' && (() => {
   try { leerCredenciales(process.env); return true; } catch { return false; }
 })();
 probarContrato('redis real', () => crearStoreRedis(), {
-  skip: hayRedis ? false : 'sin credenciales de Redis en el entorno',
+  skip: hayRedis ? false : 'Redis real desactivado: define REDIS_PRUEBAS=1 y credenciales de una base de pruebas',
 });

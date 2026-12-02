@@ -153,7 +153,15 @@ export async function manejar({ metodo, segmentos, cuerpo, autorizacion }, { sto
   if (!esIdValido(id)) return noExiste();
 
   if (sub === undefined) {
-    if (metodo === 'GET') return leer(store, id, esDelDocente);
+    if (metodo === 'GET') {
+      // Quien manda una clave es el panel: si es incorrecta (por ejemplo, la cambiaron),
+      // 401 lo devuelve al login en vez de mostrarle en silencio la vista pública.
+      if (autorizacion) {
+        const negado = exigirDocente();
+        if (negado) return negado;
+      }
+      return leer(store, id, esDelDocente);
+    }
     const negado = exigirDocente();
     if (negado) return negado;
     if (metodo === 'PATCH') return cambiarEstado(store, id, cuerpo);

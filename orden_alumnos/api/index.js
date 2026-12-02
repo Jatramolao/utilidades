@@ -8,20 +8,10 @@
 import { manejar } from './_lib/rutas.js';
 import { crearStoreRedis } from './_lib/store-redis.js';
 import { resolverPeticion } from './_lib/camino.js';
+import { leerCuerpo, CuerpoGrande } from './_lib/cuerpo.js';
 
 let store = null;
 const obtenerStore = () => (store ??= crearStoreRedis());
-
-async function leerCuerpo(req) {
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') {
-    try { return JSON.parse(req.body); } catch { return null; }
-  }
-  const trozos = [];
-  for await (const trozo of req) trozos.push(trozo);
-  if (trozos.length === 0) return null;
-  try { return JSON.parse(Buffer.concat(trozos).toString('utf8')); } catch { return null; }
-}
 
 export default async function handler(req, res) {
   const url = new URL(req.url, `https://${req.headers.host ?? 'localhost'}`);
@@ -34,16 +24,20 @@ export default async function handler(req, res) {
       { store: obtenerStore(), clave: process.env.DOCENTE_CLAVE },
     );
   } catch (falla) {
-    console.error('[orden-alumnos]', falla);
-    const faltaBase = falla.message?.startsWith('Falta la conexión a Redis');
-    resultado = {
-      estado: faltaBase ? 500 : 503,
-      cuerpo: {
-        error: faltaBase
-          ? 'Falta configurar Redis. Conecta Upstash en Storage y vuelve a desplegar.'
-          : 'El servicio no está disponible. Reintentando…',
-      },
-    };
+    if (falla instanceof CuerpoGrande) {
+      resultado = { estado: 413, cuerpo: { error: falla.message } };
+    } else {
+      console.error('[orden-alumnos]', falla);
+      const faltaBase = falla.message?.startsWith('Falta la conexión a Redis');
+      resultado = {
+        estado: faltaBase ? 500 : 503,
+        cuerpo: {
+          error: faltaBase
+            ? 'Falta configurar Redis. Conecta Upstash en Storage y vuelve a desplegar.'
+            : 'El servicio no está disponible. Reintentando…',
+        },
+      };
+    }
   }
 
   res.statusCode = resultado.estado;

@@ -14,10 +14,18 @@ import { fileURLToPath } from 'node:url';
 import { manejar } from './api/_lib/rutas.js';
 import { crearStoreMemoria } from './api/_lib/store-memoria.js';
 import { crearStoreRedis } from './api/_lib/store-redis.js';
+import { leerCuerpo, CuerpoGrande } from './api/_lib/cuerpo.js';
 
 const RAIZ = fileURLToPath(new URL('.', import.meta.url));
 const PUERTO = Number(process.argv[2] ?? process.env.PORT ?? 3000);
 const CLAVE = process.env.DOCENTE_CLAVE ?? 'docente';
+
+// Solo este equipo, salvo que se pida otra cosa: la clave local por defecto es conocida.
+const HOST = process.env.HOST ?? '127.0.0.1';
+
+// Las mismas cabeceras de seguridad que publica Vercel, leídas de vercel.json.
+const VERCEL = JSON.parse(await readFile(join(RAIZ, 'vercel.json'), 'utf8'));
+const CABECERAS = VERCEL.headers.find((h) => h.source === '/(.*)')?.headers ?? [];
 
 const { store, almacen } = (() => {
   try {
@@ -34,13 +42,6 @@ const TIPOS = {
   '.svg': 'image/svg+xml',
 };
 
-async function leerCuerpo(req) {
-  const trozos = [];
-  for await (const trozo of req) trozos.push(trozo);
-  if (trozos.length === 0) return null;
-  try { return JSON.parse(Buffer.concat(trozos).toString('utf8')); } catch { return null; }
-}
-
 const PAGINAS = /^(index|docente|a)\.html$/;
 const PUBLICO = /^(js|css)\/[\w\-./]+\.(js|css|svg)$/;
 
@@ -52,20 +53,25 @@ function rutaEstatica(pathname) {
 }
 
 createServer(async (req, res) => {
+  for (const { key, value } of CABECERAS) res.setHeader(key, value);
   const url = new URL(req.url, `http://localhost:${PUERTO}`);
   const partes = url.pathname.split('/').filter(Boolean);
 
   if (partes[0] === 'api') {
-    const cuerpo = req.method === 'GET' ? null : await leerCuerpo(req);
     let resultado;
     try {
+      const cuerpo = req.method === 'GET' ? null : await leerCuerpo(req);
       resultado = await manejar(
         { metodo: req.method, segmentos: partes.slice(1), cuerpo, autorizacion: req.headers.authorization },
         { store, clave: CLAVE },
       );
     } catch (falla) {
-      console.error(falla);
-      resultado = { estado: 503, cuerpo: { error: 'El servicio no está disponible' } };
+      if (falla instanceof CuerpoGrande) {
+        resultado = { estado: 413, cuerpo: { error: falla.message } };
+      } else {
+        console.error(falla);
+        resultado = { estado: 503, cuerpo: { error: 'El servicio no está disponible' } };
+      }
     }
     res.statusCode = resultado.estado;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -94,8 +100,8 @@ createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.end('No encontrado');
   }
-}).listen(PUERTO, () => {
-  console.log(`orden-alumnos en http://localhost:${PUERTO}`);
+}).listen(PUERTO, HOST, () => {
+  console.log(`orden-alumnos en http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PUERTO}`);
   console.log(`almacén: ${almacen}`);
   console.log(`clave de docente: ${process.env.DOCENTE_CLAVE ? '(de DOCENTE_CLAVE)' : 'docente'}`);
 });

@@ -227,3 +227,12 @@ test('liberar un bloque que ya estaba libre responde liberado: false', async () 
   assert.equal(r.estado, 200);
   assert.equal(r.cuerpo.liberado, false);
 });
+
+test('H09: una clave de docente equivocada al ver el detalle da 401, no la vista pública', async () => {
+  const { pedir } = montar();
+  const id = await crearAgenda(pedir);
+  assert.equal((await pedir('GET', `agendas/${id}`, { con: 'clave-vieja' })).estado, 401);
+  const publica = await pedir('GET', `agendas/${id}`);
+  assert.equal(publica.estado, 200);
+  assert.ok(!('integrantes' in publica.cuerpo.bloques[0]));
+});
