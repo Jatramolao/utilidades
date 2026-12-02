@@ -97,7 +97,7 @@ async function reservar(store, id, cuerpo) {
 
   const { reserva, error } = validarReserva(cuerpo);
   if (error) return fallo(400, error);
-  if (!meta.bloques.includes(reserva.bloque)) return fallo(400, 'Ese bloque no existe en esta agenda');
+  if (!meta.bloques.includes(reserva.bloque)) return fallo(400, 'Ese lugar no existe en esta agenda');
 
   const { bloque, grupo, integrantes } = reserva;
   const datos = { grupo, integrantes, creada: new Date().toISOString(), clave: claveGrupo(grupo) };
@@ -105,14 +105,15 @@ async function reservar(store, id, cuerpo) {
   if (r.motivo === 'repetido') {
     return fallo(
       409,
-      `Ya hay un bloque reservado a nombre de “${grupo}” (${r.bloque} a ${finDeBloque(r.bloque)}). ` +
+      `Ya hay un lugar reservado a nombre de “${grupo}” ` +
+        `(lugar ${meta.bloques.indexOf(r.bloque) + 1}, de ${r.bloque} a ${finDeBloque(r.bloque)}). ` +
         'Si necesitan cambiarlo, hablen con su docente.',
       'repetido',
     );
   }
   if (r.motivo === 'cerrada') return fallo(409, 'Las inscripciones están cerradas', 'cerrada');
   if (r.motivo === 'no-existe') return noExiste();
-  if (!r.ok) return fallo(409, 'Otro grupo tomó ese bloque recién, elige otro', 'tomado');
+  if (!r.ok) return fallo(409, 'Otro grupo tomó ese lugar recién, elige otro', 'tomado');
   return ok(201, { bloque, fin: finDeBloque(bloque), grupo });
 }
 
@@ -124,7 +125,7 @@ async function liberar(store, id, bloqueUrl, cuerpo) {
   const bloque = `${bloqueUrl.slice(0, 2)}:${bloqueUrl.slice(2)}`;
   const resultado = await store.liberar(id, bloque, claveGrupo(grupo));
   if (resultado === 'distinto') {
-    return fallo(409, 'Ese bloque cambió de grupo. Revisa la lista actualizada.', 'cambio');
+    return fallo(409, 'Ese lugar cambió de grupo. Revisa la lista actualizada.', 'cambio');
   }
   return ok(200, { liberado: resultado === 'liberado' });
 }

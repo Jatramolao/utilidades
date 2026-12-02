@@ -176,18 +176,31 @@ details[open] summary { margin-bottom: 8px; }
   margin-bottom: 8px;
   min-height: 60px;
 }
-/* Fila con acción (Liberar): en teléfono la acción baja bajo el nombre para que el texto respire. */
-.bloque:has(> button) { display: grid; grid-template-columns: 4.5rem 1fr auto; }
+/* Fila con acción (Reservar, Liberar): número, grupo y botón. En teléfono, Liberar baja bajo el nombre. */
+.bloque:has(> button) { display: grid; grid-template-columns: 2.5rem 1fr auto; }
 @media (max-width: 520px) {
-  .bloque:has(> button) { grid-template-columns: 4.5rem 1fr; row-gap: 8px; }
-  .bloque:has(> button) > button { grid-column: 2; justify-self: start; }
+  .bloque:has(> button.secundario) { grid-template-columns: 2.5rem 1fr; row-gap: 8px; }
+  .bloque:has(> button.secundario) > button { grid-column: 2; justify-self: start; }
 }
 .bloque.libre { background: var(--acento-suave); }
 .bloque.tomado { background: var(--superficie); border-color: var(--borde); }
 .bloque.mio { border: 2px solid var(--acento); }
-.hora { font-variant-numeric: tabular-nums; min-width: 4.5rem; line-height: 1.25; }
-.hora strong { display: block; font-size: 1.05rem; }
-.hora small { display: block; color: var(--suave); }
+/* El lugar es lo primero que se lee: número grande, del ancho de una columna fija. */
+.lugar {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 2.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.bloque.libre .lugar { color: var(--acento); }
+.bloque.tomado .lugar { color: var(--suave); }
+.bloque.mio .lugar { color: var(--acento); }
+.grupo small.horario { font-variant-numeric: tabular-nums; }
+.oculto {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 .grupo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .grupo small { display: block; color: var(--suave); }
 .grupo small.etiqueta-mia { color: var(--acento); font-weight: 600; }
@@ -221,7 +234,7 @@ dialog {
   width: min(480px, calc(100vw - 32px));
   padding: 24px;
 }
-dialog h2 { margin-top: 0; }
+dialog h2 { margin: 0 0 2px; }
 /* En teléfono el formulario se abre arriba, para que el teclado no lo tape. */
 @media (max-width: 520px) {
   dialog { margin: 16px auto auto; padding: 20px; }

@@ -180,7 +180,7 @@ test('un grupo no puede reservar un segundo bloque, aunque escriba distinto su n
   const r = await reservar(pedir, id, '10:17', '  los PUMÁS ');
   assert.equal(r.estado, 409);
   assert.equal(r.cuerpo.codigo, 'repetido');
-  assert.match(r.cuerpo.error, /10:00 a 10:15/);
+  assert.match(r.cuerpo.error, /lugar 1, de 10:00 a 10:15/);
   assert.equal((await reservar(pedir, id, '10:17', 'Los Leones')).estado, 201);
 });
 

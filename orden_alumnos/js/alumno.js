@@ -1,5 +1,5 @@
 import { pedir, sondear, leerLocal, guardarLocal, borrarLocal } from './api.js';
-import { el, vaciar, formatearFecha, rango, pintarFilas, olvidarFilas, destacar } from './dom.js';
+import { el, vaciar, formatearFecha, rango, lugar, celdaLugar, lineaHorario, pintarFilas, olvidarFilas, destacar } from './dom.js';
 
 const $ = (selector) => document.querySelector(selector);
 const id = (location.pathname.split('/').filter(Boolean)[1] ?? '').toLowerCase();
@@ -15,27 +15,29 @@ function esMia(b) {
   return Boolean(mia && b.grupo && mia.bloque === b.inicio && mia.grupo === b.grupo);
 }
 
-function filaBloque(b, sinReservar) {
-  const hora = el('span', { class: 'hora' }, el('strong', {}, b.inicio), el('small', {}, `a ${b.fin}`));
+// Lo primero que se lee es el lugar (1, 2, 3…); el horario va debajo del grupo como dato.
+function filaBloque(b, numero, sinReservar) {
   if (b.grupo) {
     const mia = esMia(b);
     return el('li', { class: mia ? 'bloque tomado mio' : 'bloque tomado' },
-      hora,
-      el('span', { class: 'grupo' }, b.grupo, mia ? el('small', { class: 'etiqueta-mia' }, 'Tu grupo') : null),
+      celdaLugar(numero),
+      el('span', { class: 'grupo' }, b.grupo, lineaHorario(b),
+        mia ? el('small', { class: 'etiqueta-mia' }, 'Tu grupo') : null),
     );
   }
   return el('li', { class: 'bloque libre' },
-    hora,
-    sinReservar
-      ? el('span', { class: 'grupo nota' }, 'Libre')
-      : el('span', { class: 'grupo' }, el('button', {
-        class: 'chico',
-        type: 'button',
-        'aria-label': `Reservar el bloque de ${rango(b.inicio, b.fin)}`,
-        onclick: () => abrir(b),
-      }, 'Reservar')),
+    celdaLugar(numero),
+    el('span', { class: 'grupo' }, el('span', { class: 'nota' }, 'Libre'), lineaHorario(b)),
+    sinReservar ? null : el('button', {
+      class: 'chico',
+      type: 'button',
+      'aria-label': `Reservar el ${lugar(numero, b.inicio, b.fin)}`,
+      onclick: () => abrir(b, numero),
+    }, 'Reservar'),
   );
 }
+
+const numeroDe = (inicio) => agenda.bloques.findIndex((b) => b.inicio === inicio) + 1;
 
 function pintar() {
   // Redibujar la lista cada 3 s aunque nada cambie borra el botón enfocado y
@@ -54,12 +56,12 @@ function pintar() {
   $('#aviso-ya').hidden = !bloqueMio || !$('#confirmacion').hidden;
   if (bloqueMio) {
     $('#aviso-ya').textContent =
-      `Tu grupo, “${mia.grupo}”, ya tiene el bloque de ${rango(bloqueMio.inicio, bloqueMio.fin)}. ` +
+      `Tu grupo, “${mia.grupo}”, ya tiene el ${lugar(numeroDe(bloqueMio.inicio), bloqueMio.inicio, bloqueMio.fin)}. ` +
       'Si necesitan cambiarlo, hablen con su docente.';
   }
   // El estado de cada fila es quién la tiene: así destella el bloque que otro grupo acaba de tomar.
-  pintarFilas($('#bloques'), agenda.bloques.map((b) => ({
-    nodo: filaBloque(b, cerrada || Boolean(bloqueMio)),
+  pintarFilas($('#bloques'), agenda.bloques.map((b, i) => ({
+    nodo: filaBloque(b, i + 1, cerrada || Boolean(bloqueMio)),
     clave: b.inicio,
     estado: `${b.grupo ?? ''}${esMia(b) ? '|mio' : ''}`,
   })));
@@ -109,9 +111,10 @@ async function cargar() {
 const dialogo = $('#dialogo');
 const form = $('#form-reserva');
 
-function abrir(b) {
+function abrir(b, numero) {
   elegido = b;
-  $('#dialogo-hora').textContent = rango(b.inicio, b.fin);
+  $('#dialogo-lugar').textContent = numero;
+  $('#dialogo-hora').textContent = `De ${rango(b.inicio, b.fin)}`;
   $('#error-reserva').textContent = '';
   $('#aviso-tomado').hidden = true;
   $('#confirmacion').hidden = true;
@@ -133,7 +136,7 @@ form.addEventListener('submit', async (evento) => {
       ultimaPeticion++; // una carga en vuelo anterior a la reserva ya es vieja
       form.reset();
       dialogo.close();
-      $('#confirmacion').textContent = `Listo: “${r.datos.grupo}” quedó en el bloque de ${rango(r.datos.bloque, r.datos.fin)}.`;
+      $('#confirmacion').textContent = `Listo: “${r.datos.grupo}” quedó en el ${lugar(numeroDe(r.datos.bloque), r.datos.bloque, r.datos.fin)}.`;
       $('#confirmacion').hidden = false;
       destacar($('#confirmacion'));
     } else if (['tomado', 'cerrada', 'repetido'].includes(r.datos?.codigo)) {

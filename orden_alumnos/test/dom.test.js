@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatearFecha, rango, pintarFilas, olvidarFilas } from '../js/dom.js';
+import { formatearFecha, rango, pintarFilas, olvidarFilas, lugar } from '../js/dom.js';
 
 test('la fecha se muestra en castellano con día de la semana', () => {
   assert.match(formatearFecha('2026-12-03'), /^jueves,? 3 de diciembre$/);
@@ -52,4 +52,8 @@ test('al olvidar la lista (otra agenda) vuelve a entrar en cascada', () => {
   pintarFilas(lista, otra);
   assert.equal(lista.classList.contains('cascada'), true);
   assert.equal(otra[0].nodo.classList.contains('cambio'), false);
+});
+
+test('el lugar se nombra por su número y el horario va como dato', () => {
+  assert.equal(lugar(2, '10:17', '10:32'), 'lugar 2, de 10:17 a 10:32');
 });

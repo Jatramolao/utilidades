@@ -23,6 +23,16 @@ export function formatearFecha(iso) {
 /** "10:00", "10:15" → "10:00 a 10:15". */
 export const rango = (inicio, fin) => `${inicio} a ${fin}`;
 
+/** El orden de presentación manda; el horario es el dato que lo acompaña. → "lugar 2, de 10:17 a 10:32". */
+export const lugar = (numero, inicio, fin) => `lugar ${numero}, de ${rango(inicio, fin)}`;
+
+/** Número de lugar grande a la izquierda de cada fila. "Lugar" queda solo para lectores de pantalla. */
+export const celdaLugar = (numero) =>
+  el('span', { class: 'lugar' }, el('span', { class: 'oculto' }, 'Lugar '), String(numero));
+
+/** Horario como línea secundaria bajo el nombre del grupo. */
+export const lineaHorario = (b) => el('small', { class: 'horario' }, rango(b.inicio, b.fin));
+
 /*
  * Animación de listas que se redibujan al sondear.
  * La primera vez las filas entran en cascada (clase "cascada" en la lista).

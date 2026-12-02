@@ -1,5 +1,5 @@
 import { pedir, sondear, leerClave, guardarClave, borrarClave } from './api.js';
-import { el, vaciar, formatearFecha, rango, pintarFilas, olvidarFilas, destacar } from './dom.js';
+import { el, vaciar, formatearFecha, rango, lugar, celdaLugar, lineaHorario, pintarFilas, olvidarFilas, destacar } from './dom.js';
 import { cortarBloques, finDeBloque, CAMBIO_DEFECTO } from './bloques.js';
 import { comoSvg } from './qr.js';
 
@@ -106,7 +106,7 @@ function tarjetaAgenda(a) {
   return el('a', { class: 'tarjeta', href: `#${a.id}` },
     el('strong', {}, a.titulo),
     el('span', {}, `${formatearFecha(a.fecha)}, de ${rango(a.inicio, a.fin)}`),
-    el('span', {}, `${a.tomados} de ${a.total} bloques tomados`),
+    el('span', {}, `${a.tomados} de ${a.total} lugares tomados`),
   );
 }
 
@@ -183,7 +183,7 @@ function vistaPrevia() {
     return;
   }
   texto.textContent =
-    `${corte.bloques.length} bloques. El último termina a las ${corte.terminaUltimo}` +
+    `${corte.bloques.length} lugares. El último termina a las ${corte.terminaUltimo}` +
     (corte.sobra ? ` (sobran ${corte.sobra} min antes de las ${datos.fin}).` : '.');
   lista.append(...corte.bloques.map((h) => el('li', {}, rango(h, finDeBloque(h)))));
 }
@@ -208,23 +208,22 @@ formNueva.addEventListener('submit', async (evento) => {
 
 // --- Detalle --------------------------------------------------------------
 
-const celdaHora = (b) => el('span', { class: 'hora' }, el('strong', {}, b.inicio), el('small', {}, `a ${b.fin}`));
-
-function filaBloque(b) {
+// Mismo orden que ve el alumno: lugar primero, horario como dato bajo el grupo.
+function filaBloque(b, numero) {
   if (!b.grupo) {
     return el('li', { class: 'bloque libre' },
-      celdaHora(b),
-      el('span', { class: 'grupo nota' }, 'Libre'),
+      celdaLugar(numero),
+      el('span', { class: 'grupo' }, el('span', { class: 'nota' }, 'Libre'), lineaHorario(b)),
     );
   }
   return el('li', { class: 'bloque tomado' },
-    celdaHora(b),
-    el('span', { class: 'grupo' }, el('strong', {}, b.grupo), el('small', {}, b.integrantes ?? '')),
+    celdaLugar(numero),
+    el('span', { class: 'grupo' }, el('strong', {}, b.grupo), el('small', {}, b.integrantes ?? ''), lineaHorario(b)),
     el('button', {
       class: 'secundario chico',
       type: 'button',
-      'aria-label': `Liberar a ${b.grupo}, bloque de ${rango(b.inicio, b.fin)}`,
-      onclick: (evento) => liberar(b, evento.currentTarget),
+      'aria-label': `Liberar a ${b.grupo}, ${lugar(numero, b.inicio, b.fin)}`,
+      onclick: (evento) => liberar(b, numero, evento.currentTarget),
     }, 'Liberar'),
   );
 }
@@ -240,8 +239,8 @@ function pintarDetalle() {
     `${formatearFecha(a.fecha)}, de ${rango(a.inicio, a.fin)}. ${a.cambio} min de cambio entre grupos.`;
   $('#detalle-cerrada').hidden = a.estado === 'activa';
   $('#archivar').textContent = a.estado === 'activa' ? 'Cerrar inscripciones' : 'Reabrir inscripciones';
-  pintarFilas($('#detalle-bloques'), a.bloques.map((b) => ({
-    nodo: filaBloque(b), clave: b.inicio, estado: b.grupo ?? '',
+  pintarFilas($('#detalle-bloques'), a.bloques.map((b, i) => ({
+    nodo: filaBloque(b, i + 1), clave: b.inicio, estado: b.grupo ?? '',
   })));
 }
 
@@ -269,8 +268,8 @@ async function cargarDetalle(id) {
   pintarDetalle();
 }
 
-async function liberar(b, boton) {
-  if (!confirm(`¿Liberar el bloque de ${rango(b.inicio, b.fin)} de "${b.grupo}"?`)) return;
+async function liberar(b, numero, boton) {
+  if (!confirm(`¿Liberar el ${lugar(numero, b.inicio, b.fin)}, de "${b.grupo}"?`)) return;
   const id = agenda.id;
   boton.disabled = true;
   try {
@@ -278,7 +277,7 @@ async function liberar(b, boton) {
       () => api('DELETE', `agendas/${id}/reservas/${b.inicio.replace(':', '')}`, { grupo: b.grupo }),
       $('#aviso-detalle'),
     );
-    if (r?.datos?.liberado === false) avisar($('#aviso-detalle'), 'Ese bloque ya estaba libre.');
+    if (r?.datos?.liberado === false) avisar($('#aviso-detalle'), 'Ese lugar ya estaba libre.');
   } finally {
     boton.disabled = false;
     if (location.hash.slice(1) === id) await cargarDetalle(id);
@@ -287,9 +286,10 @@ async function liberar(b, boton) {
 
 function textoLista(a) {
   const lineas = [a.titulo, formatearFecha(a.fecha), ''];
-  for (const b of a.bloques) {
-    lineas.push(b.grupo ? `${rango(b.inicio, b.fin)}: ${b.grupo} (${b.integrantes ?? ''})` : `${rango(b.inicio, b.fin)}: libre`);
-  }
+  a.bloques.forEach((b, i) => {
+    const quien = b.grupo ? `${b.grupo} (${b.integrantes ?? ''})` : 'libre';
+    lineas.push(`${i + 1}. ${quien}, ${rango(b.inicio, b.fin)}`);
+  });
   return lineas.join('\n');
 }
 
